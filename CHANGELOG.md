@@ -2,7 +2,7 @@
 
 Versions are tagged `v<version>` (e.g. `v0.2.0`); the SKM web app pins a tag.
 
-## 0.4.0 (unreleased)
+## 0.4.0 (2026-11-30)
 
 Live graph queries (no breaking changes).
 
@@ -10,7 +10,8 @@ Live graph queries (no breaking changes).
   paths, expand, subgraph, nodes and autocomplete on the reaction graph, straight from Neo4j per request, with all
   database properties; for the PSS Explorer and the SKM web API. Same results as the PSS Explorer's former
   in-memory search (tested on 600 samples), except that a gene activating its own transcription keeps its
-  ACTIVATES edge in directed searches (networkx kept one edge per node pair).
+  ACTIVATES edge in directed searches (networkx kept one edge per node pair). Limits: a timeout per query (paths:
+  all pairs in one query), `max_nodes` (results cut, `truncated`), at most 20 nodes for paths.
 
 ## 0.3.0 (2026-11-26)
 
