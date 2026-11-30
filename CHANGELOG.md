@@ -2,6 +2,16 @@
 
 Versions are tagged `v<version>` (e.g. `v0.2.0`); the SKM web app pins a tag.
 
+## 0.4.0 (unreleased)
+
+Live graph queries (no breaking changes).
+
+- `pss_export.graph_queries.GraphQueries(driver, access=...)`: neighbourhood (undirected or directed), shortest
+  paths, expand, subgraph, nodes and autocomplete on the reaction graph, straight from Neo4j per request, with all
+  database properties; for the PSS Explorer and the SKM web API. Same results as the PSS Explorer's former
+  in-memory search (tested on 600 samples), except that a gene activating its own transcription keeps its
+  ACTIVATES edge in directed searches (networkx kept one edge per node pair).
+
 ## 0.3.0 (2026-11-26)
 
 SBML genes as templates, pathways as groups, compartment containment; several species at once (two breaking changes).
