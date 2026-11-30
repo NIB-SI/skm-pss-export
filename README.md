@@ -412,7 +412,7 @@ queries = GraphQueries(driver, access='public')       # or 'restricted' (all liv
 
 queries.neighbourhood(['WRKY33[fc00166]'])             # one step, then whole reactions
 queries.neighbourhood(['ABA'], directed=True)          # along the edges (inputs: metabolites only)
-queries.paths(['ABA', 'MeJA'], directed=False)         # all shortest paths of each pair (max 10 nodes)
+queries.paths(['ABA', 'MeJA'], directed=False)         # all shortest paths of each pair (max 20 nodes, one query)
 queries.expand('rx00160')                              # a reaction and its participants
 queries.subgraph([...]); queries.nodes([...])          # the nodes found, with or without their edges
 queries.autocomplete('at2g38470', limit=50)            # names, synonyms, gene ids, fc ids, links, text

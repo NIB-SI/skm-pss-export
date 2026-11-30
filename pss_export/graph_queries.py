@@ -49,7 +49,7 @@ HIDDEN_PROPERTIES = {'public', 'curator_notes', 'added_by', 'edited_by', 'creati
 
 # shortest paths: at most this many query nodes (paths of any length, as the Explorer always searched; the
 # query timeout bounds the work)
-MAX_PATH_QUERY_NODES = 10
+MAX_PATH_QUERY_NODES = 20
 
 
 class GraphQueries:
@@ -139,23 +139,26 @@ class GraphQueries:
 
     def paths(self, ids, directed=False):
         ''' All shortest paths between the nodes (each pair; directed: both ways, along the edges, metabolite
-        inputs only), then the reactions on them with all their participants '''
+        inputs only), then the reactions on them with all their participants. One query for all pairs, so the
+        timeout bounds the whole search. '''
         ids = list(dict.fromkeys(ids))
         if len(ids) > MAX_PATH_QUERY_NODES:
             raise ValueError(f"at most {MAX_PATH_QUERY_NODES} nodes for paths")
         found = self.find(ids)
-        pairs = (permutations if directed else combinations)(sorted(found), 2)
-        arrow = '->' if directed else '-'
-        rule = f"AND all(e IN relationships(p) WHERE {self._edge_rule('e')})" if directed else ''
+        pairs = [list(pair) for pair in (permutations if directed else combinations)(sorted(found), 2)]
         nodes = set(found)
-        for source, target in pairs:
+        if pairs:
+            arrow = '->' if directed else '-'
+            rule = f"AND all(e IN relationships(p) WHERE {self._edge_rule('e')})" if directed else ''
             rows = self._read(f'''
-                {self._match_ids('a')} WITH a
-                {self._match_ids('b', 'target')} WITH a, b
+                {self._match_ids()}
+                WITH collect({{id: {self._id()}, node: n}}) AS found
+                UNWIND $pairs AS pair
+                WITH [f IN found WHERE f.id = pair[0]][0].node AS a, [f IN found WHERE f.id = pair[1]][0].node AS b
                 MATCH p = allShortestPaths((a)-[:{PARTICIPANT_TYPES}*]{arrow}(b))
                 WHERE all(x IN nodes(p) WHERE NOT x:Reaction OR {self.visible('x')}) {rule}
                 UNWIND nodes(p) AS x
-                RETURN DISTINCT {self._id('x')} AS id''', ids=[source], target=[target])
+                RETURN DISTINCT {self._id('x')} AS id''', ids=sorted(found), pairs=pairs)
             nodes |= {row['id'] for row in rows}
         return self._expanded(nodes, found, ids)
 
