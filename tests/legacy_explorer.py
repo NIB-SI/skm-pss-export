@@ -62,8 +62,20 @@ def shortest_paths(g, query, ignore_direction=True):
     return found | set(query)
 
 
-def extract_query(g, query, ignore_direction=True):
-    nodes = (neighbourhood(g, query, ignore_direction=ignore_direction) if len(query) == 1
+def extract_query(g, query, ignore_direction=True, search_type=None):
+    ''' search_type 'neighbourhood' (the Explorer's "neighbourhood" checkbox) or None: one node's
+    neighbourhood, or the paths between several '''
+    if search_type is None:
+        search_type = 'neighbourhood' if len(query) == 1 else 'paths'
+    nodes = (neighbourhood(g, query, ignore_direction=ignore_direction) if search_type == 'neighbourhood'
              else shortest_paths(g, query, ignore_direction=ignore_direction))
+    nodes |= reaction_expansion(g, nodes)
+    return g.subgraph(nodes)
+
+
+def expand_nodes(g, node):
+    ''' the Explorer's expand: a reaction one step, an entity two steps (undirected), then reaction
+    expansion '''
+    nodes = neighbourhood(g, [node], k=1 if is_reaction(g, node) else 2)
     nodes |= reaction_expansion(g, nodes)
     return g.subgraph(nodes)

@@ -1,8 +1,8 @@
 '''
 graph_queries against a running Neo4j with PSS (MY_NEO4J_URI, ...; skipped without one):
 - the same nodes and edges as the PSS Explorer's former networkx search (tests/legacy_explorer.py) on the
-  reaction graph JSON of the same database, for sampled nodes and pairs, undirected and directed, public
-  and restricted;
+  reaction graph JSON of the same database, for sampled nodes, pairs and groups (neighbourhood, paths,
+  expand), undirected and directed, public and restricted;
 - restricted reactions only for access 'restricted'.
 '''
 import json
@@ -77,6 +77,36 @@ def test_paths_as_before(setup, directed):
         pair = rng.sample(sorted(entities), 2)
         expected = legacy_sets(legacy.extract_query(g, pair, ignore_direction=not directed))
         assert node_and_edge_sets(queries.paths(pair, directed=directed)) == expected, (access, pair)
+
+
+@pytest.mark.parametrize('directed', [False, True])
+def test_neighbourhood_of_several_as_before(setup, directed):
+    ''' the Explorer's "neighbourhood" option with several query nodes '''
+    access, g, queries = setup
+    rng = random.Random(3)
+    for _ in range(SAMPLE // 2):
+        query = rng.sample(sorted(g.nodes), rng.randint(2, 5))
+        expected = legacy_sets(legacy.extract_query(g, query, ignore_direction=not directed,
+                                                    search_type='neighbourhood'))
+        assert node_and_edge_sets(queries.neighbourhood(query, directed=directed)) == expected, (access, query)
+
+
+@pytest.mark.parametrize('directed', [False, True])
+def test_paths_between_several_as_before(setup, directed):
+    ''' paths between 3 to 5 nodes, entities and reactions '''
+    access, g, queries = setup
+    rng = random.Random(4)
+    for _ in range(SAMPLE // 4):
+        query = rng.sample(sorted(g.nodes), rng.randint(3, 5))
+        expected = legacy_sets(legacy.extract_query(g, query, ignore_direction=not directed))
+        assert node_and_edge_sets(queries.paths(query, directed=directed)) == expected, (access, query)
+
+
+def test_expand_as_before(setup):
+    access, g, queries = setup
+    for node in sample(g.nodes, SAMPLE, seed=5):
+        expected = legacy_sets(legacy.expand_nodes(g, node))
+        assert node_and_edge_sets(queries.expand(node)) == expected, (access, node)
 
 
 def test_same_graph(setup):
