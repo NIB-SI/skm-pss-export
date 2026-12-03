@@ -9,7 +9,7 @@ binding/oligomerisation	activation	protein activation	activation	substrate	2	rx0
 binding/oligomerisation	activation	unknown	inhibition	substrate	2	rx00087 EDS1|PAD4 rx00088
 binding/oligomerisation	activation	dissociation	activation	substrate	1	rx00094 NPR1|NPR1 rx00096
 binding/oligomerisation	activation	transcriptional/translational repression	inhibition	inhibitor	1	rx00173 CML|Ca2+ rx00196
-catalysis	activation	catalysis	activation	substrate	211	rx00001 SAMe rx00002
+catalysis	activation	catalysis	activation	substrate	212	rx00001 SAMe rx00002
 catalysis	activation	protein activation	activation	modifier	33	rx00132 ROS rx00095
 catalysis	activation	degradation/secretion	inhibition	substrate	19	rx00132 ROS rx00133
 catalysis	activation	binding/oligomerisation	activation	modifier	16	rx00056 SA rx00500
@@ -34,12 +34,12 @@ dissociation	activation	unknown	inhibition	modifier	1	rx00096 NPR1[fc00115] rx00
 protein activation	activation	protein activation	activation	substrate	278	rx00015 EIN3(like)[fc00063] rx00235
 protein activation	activation	protein activation	activation	modifier	154	rx00009 EIN2[fc00062] rx00015
 protein activation	activation	transcriptional/translational activation	activation	stimulator	94	rx01006 MYC2[fc00108] rx00050
-protein activation	activation	binding/oligomerisation	activation	interactor	53	rx00511 NPR1[fc00115] rx00094
+protein activation	activation	binding/oligomerisation	activation	interactor	54	rx00511 NPR1[fc00115] rx00094
 protein activation	activation	transcriptional/translational activation	activation	template	41	rx00138 WRKY33[fc00166] rx00160
-protein activation	activation	protein deactivation	inhibition	substrate	38	rx00009 EIN2[fc00062] rx00010
+protein activation	activation	protein deactivation	inhibition	substrate	40	rx00009 EIN2[fc00062] rx00010
 protein activation	activation	protein deactivation	inhibition	modifier	27	rx00007 CTR|ETR rx00010
 protein activation	activation	translocation	activation	transporter	27	rx00568 OSCA1[fc00389] rx00603
-protein activation	activation	binding/oligomerisation	inhibition	interactor	17	rx00027 LOX[fc00096] rx00634
+protein activation	activation	binding/oligomerisation	inhibition	interactor	16	rx00027 LOX[fc00096] rx00634
 protein activation	activation	transcriptional/translational repression	inhibition	inhibitor	16	rx00164 GRX480[fc00079] rx00151
 protein activation	activation	catalysis	activation	catalyst	12	rx00027 LOX[fc00096] rx00026
 protein activation	activation	degradation/secretion	inhibition	modifier	9	rx00318 D14[fc00054] rx00909
@@ -50,14 +50,14 @@ protein activation	activation	translocation	activation	substrate	4	rx00511 NPR1[
 protein activation	activation	binding/oligomerisation	activation	modifier	1	rx00856 HSF[fc00394] rx00827
 protein activation	activation	dissociation	activation	modifier	1	rx00095 TRX-H[fc00155] rx00096
 protein activation	activation	unknown	inhibition	substrate	1	rx00701 CAT[fc00191] rx00311
-protein deactivation	inhibition	protein activation	activation	substrate	38	rx00010 EIN2[fc00062] rx00009
-protein deactivation	inhibition	transcriptional/translational activation	activation	stimulator	37	rx00432 MYC2[fc00108] rx00050
-protein deactivation	inhibition	protein deactivation	inhibition	substrate	26	rx00010 EIN2[fc00062] rx00525
-protein deactivation	inhibition	binding/oligomerisation	inhibition	interactor	20	rx00234 GST[fc00081] rx00690
-protein deactivation	inhibition	protein deactivation	inhibition	modifier	19	rx00432 MYC2[fc00108] rx00877
-protein deactivation	inhibition	binding/oligomerisation	activation	interactor	14	rx00524 EDS1[fc00060] rx00991
+protein deactivation	inhibition	transcriptional/translational activation	activation	stimulator	65	rx00047 MYC2[fc00108] rx00050
+protein deactivation	inhibition	protein activation	activation	substrate	40	rx00010 EIN2[fc00062] rx00009
+protein deactivation	inhibition	protein deactivation	inhibition	substrate	36	rx00010 EIN2[fc00062] rx00525
+protein deactivation	inhibition	protein deactivation	inhibition	modifier	24	rx00047 MYC2[fc00108] rx00877
+protein deactivation	inhibition	binding/oligomerisation	inhibition	interactor	19	rx00047 MYC2[fc00108] rx00162
+protein deactivation	inhibition	binding/oligomerisation	activation	interactor	18	rx00524 EDS1[fc00060] rx00991
+protein deactivation	inhibition	transcriptional/translational repression	inhibition	inhibitor	14	rx00047 MYC2[fc00108] rx00250
 protein deactivation	inhibition	protein activation	activation	modifier	11	rx00010 EIN2[fc00062] rx00015
-protein deactivation	inhibition	transcriptional/translational repression	inhibition	inhibitor	10	rx00432 MYC2[fc00108] rx00250
 protein deactivation	inhibition	transcriptional/translational activation	activation	template	5	rx00524 EDS1[fc00060] rx00771
 protein deactivation	inhibition	catalysis	activation	catalyst	4	rx00197 SAMS[fc00146] rx00001
 protein deactivation	inhibition	degradation/secretion	inhibition	substrate	4	rx00518 ARF[fc00187] rx00112
@@ -66,14 +66,14 @@ protein deactivation	inhibition	translocation	activation	transporter	2	rx00476 S
 protein deactivation	inhibition	unknown	inhibition	modifier	2	rx00010 EIN2[fc00062] rx00210
 protein deactivation	inhibition	transcriptional/translational repression	inhibition	template	1	rx00524 EDS1[fc00060] rx00148
 transcriptional/translational activation	activation	transcriptional/translational activation	activation	template	328	rx00025 PDF1.2[fc00127] rx00135
-transcriptional/translational activation	activation	binding/oligomerisation	inhibition	interactor	93	rx00103 PR5[fc00132] rx00673
+transcriptional/translational activation	activation	binding/oligomerisation	inhibition	interactor	92	rx00103 PR5[fc00132] rx00673
 transcriptional/translational activation	activation	protein activation	activation	modifier	87	rx00309 NPR1[fc00115] rx00478
 transcriptional/translational activation	activation	binding/oligomerisation	activation	interactor	70	rx00098 WRKY70[fc00172] rx00987
 transcriptional/translational activation	activation	transcriptional/translational activation	activation	stimulator	50	rx00019 ERF/EDF[fc00066] rx00025
 transcriptional/translational activation	activation	protein activation	activation	substrate	41	rx00160 WRKY33[fc00166] rx00138
 transcriptional/translational activation	activation	catalysis	activation	catalyst	29	rx00187 ICS[fc00084] rx00069
 transcriptional/translational activation	activation	transcriptional/translational repression	inhibition	template	20	rx00013 EBF[fc00058] rx00012
-transcriptional/translational activation	activation	protein deactivation	inhibition	modifier	15	rx00163 DELLA[fc00056] rx00505
+transcriptional/translational activation	activation	protein deactivation	inhibition	modifier	16	rx00163 DELLA[fc00056] rx00505
 transcriptional/translational activation	activation	degradation/secretion	inhibition	substrate	10	rx00124 WRKY53[fc00169] rx00123
 transcriptional/translational activation	activation	degradation/secretion	inhibition	modifier	9	rx00064 Trichome-initiation rx00080
 transcriptional/translational activation	activation	transcriptional/translational repression	inhibition	inhibitor	7	rx00158 ERF1[fc00068] rx00151
