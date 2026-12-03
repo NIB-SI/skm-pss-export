@@ -4,7 +4,7 @@ Export models from the Plant Stress Signalling (PSS) Neo4j knowledge graph to va
 
 
 
-![How pss-export works: collect reactions from PSS (with filters), then write SBML, TabularQual or networks](docs/pss-export-overview.svg)
+![How pss-export works: collect reactions from PSS (with filters), then write the networks (reaction graph, interaction and gene networks, FAIDARE) or the models (SBML, TabularQual, BoolNet, SBGN-ML), optionally with model fixes](docs/pss-export-overview.svg)
 
 (Figure source: `docs/make_overview_svg.py`.)
 
@@ -100,6 +100,17 @@ named nodes in the gene network. The Arabidopsis gene annotations from the homol
 (curated TAIR links of a node are always kept); the gene network is in that species. `species=None` (`--species all`):
 no species filter, for all exports except the gene network.
 
+Several species (`collect_reactions(species=['ath', 'stu'])` / `--species ath,stu`), with `species_match` /
+`--species-match`:
+- `any` (default): the reactions of any of them, whose gene clusters all have genes in one of the species: the
+  reactions of the single-species exports together (Arabidopsis or potato).
+- `all`: the reactions of all of them, whose gene clusters all have genes in each species (Arabidopsis and potato).
+
+A reaction whose clusters only have genes in different species (one only in ath, another only in stu) is in
+neither. The node files of the networks then have a `<code>_homologues` column per species (`ath_homologues`,
+`stu_homologues`) instead of `genes`; TAIR annotations are added when ath is among them. Not for the gene network
+(one species). `PSSAdapter.species` is the tuple of codes collected for (`('ath',)`), or None.
+
 ### External links and annotations
 
 PSS external links are identifiers.org CURIEs, in the case each database requires (e.g. `CHEBI:15653`,
@@ -143,8 +154,10 @@ pss-export to-sbml output-model-fixes.sbml \
 ```
 
 The model fixes connect parts of the models that PSS leaves disconnected: translation products are made in the
-active form (when the inactive form is not used), and transport reactions are added between compartments where a
-node is made and used. They are not in PSS: the models (SBML, TabularQual) come in two variants, without (exactly
+active form (when the inactive form is not used), transport reactions are added between compartments where a
+node is made and used (not for genes: they are not transported), and an active form that is only switched off (deactivated, degraded, bound; never activated)
+gets an activation from its inactive form when that is in the model (else, in the Boolean models, it is never
+switched on again). They are not in PSS: the models (SBML, TabularQual) come in two variants, without (exactly
 PSS, the default) and with model fixes, both from one collection (`PSSAdapter.with_model_fixes()` makes the fixed
 copy; the collected data stays as it is):
 
@@ -163,14 +176,41 @@ https://github.com/draeger-lab/SBMLsqueezer, e.g.
 java -jar  /path..to..jar/SBMLsqueezer-2.2.jar --sbml-in-file output.sbml  --sbml-out-file output-squeezed
 ```
 
+#### Genes and transcription
+
+By default the genes are left out: a transcription or translation makes its product from nothing (no reactants),
+with the regulators as modifiers. With `--include-genes` (`collect_reactions(include_genes=True)`), the gene is a
+modifier with the role *template* (SBO:0000645), after the regulators: it is needed, not consumed (SBGN PD Level 1,
+Fig. 2.42: the gene as necessary stimulation of a process from source and sink). The Boolean rules leave the gene
+out either way.
+
 #### Known limitations
 
 - **Missing equations**: The SBML file does not contain reaction equations. Add them using SBMLsqueezer as shown above. See also [ThesisRepository](https://github.com/R4d0slav/ThesisRepository).
+- **No initial values**: The species have no initial amount or concentration (PSS has none); set them for a simulation. libSBML warns once per species (80601, modeling practice).
 - **Database consistency**: Continuous updates to the PSS database mean the model may not be fully connected or consistent with modeling assumptions.
 - **Disconnected molecules**: Some molecules may be disconnected in the SBML file if:
   - They occur in multiple compartments but lack transport reactions
   - A protein is formed by translation but not activated by an activation reaction
   - A complex is formed but not activated by an activation reaction
+
+#### Pathways
+
+The PSS pathways (the entities' `pathway` and `all_pathways`, e.g. `Hormone - Jasmonate (JA)`) are SBML Level 3
+[Groups](https://sbml.org/documents/specifications/level-3/version-1/groups/): a group per pathway (kind
+`classification`, the pathway as its name, id e.g. `pathway_Hormone_Jasmonate_JA`) with the species of its entities
+as members, all forms and compartments. The package is not required (`groups:required="false"`): tools without it
+read the model without the groups. Reactions are in no group, as in PSS pathways belong to the entities. Each
+species also has the notes `pathway` (the main one) and `all pathways` (joined with `|`). Without the groups:
+`create_sbml(pathway_groups=False)` (CLI: `--no-pathway-groups`); the notes are written either way.
+
+#### Compartments
+
+SBML Level 3 has no compartment containment (Level 2's `outside` attribute was removed). The export records it as a
+`bqbiol:isPartOf` annotation pointing to the containing compartment's metaid (e.g. `#metaid_c_cyt`), set in
+`compartment_part_of` in `pss_export/pss/pss_export_config.yaml`: the organelles are part of the cytoplasm, the
+nucleolus of the nucleus, the apoplast of extracellular; cytoplasm and extracellular are part of no other. A
+containing compartment is added to the model with the one it contains.
 
 #### SBO terms
 
@@ -208,6 +248,9 @@ pss-export to-tabularqual output.xlsx --access public
   - They occur in multiple compartments but lack transport reactions
   - A protein is formed by translation but not activated by an activation reaction
   - A complex is formed but not activated by an activation reaction
+- **Only switched off**: a species that reactions only switch off (deactivation, degradation, binding) keeps its
+  initial value until it is switched off, and is never switched on again. For active forms whose inactive form is in
+  the model, the "with model fixes" variant adds an activation from the inactive form.
 
 
 ### BoolNet
@@ -352,12 +395,47 @@ adapter.create_gene_network("gene-network-stu-edges.tsv", "gene-network-stu-node
   only), and per other node (metabolites, complexes, …). A gene in functional clusters of different classes is an
   error.
 
+## Graph queries (live)
+
+`pss_export.graph_queries.GraphQueries` searches the reaction graph straight from Neo4j, per request (no export
+file): for interactive tools such as the PSS Explorer and the SKM web API. Same graph as the reaction graph export
+(entities and reactions, one edge per participant), with all the properties the database has (but internal and
+curation-only ones) and the computed fields (`node_type`, `display_label`, `synonyms`, `components`, `role`, form
+and location from the edge).
+
+```python
+from neo4j import GraphDatabase
+from pss_export.graph_queries import GraphQueries
+
+driver = GraphDatabase.driver("bolt://localhost:7687", auth=("neo4j", ""))   # the caller's driver (a pool)
+queries = GraphQueries(driver, access='public')       # or 'restricted' (all live reactions)
+
+queries.neighbourhood(['WRKY33[fc00166]'])             # one step, then whole reactions
+queries.neighbourhood(['ABA'], directed=True)          # along the edges (inputs: metabolites only)
+queries.paths(['ABA', 'MeJA'], directed=False)         # all shortest paths of each pair (max 20 nodes, one query)
+queries.expand('rx00160')                              # a reaction and its participants
+queries.subgraph([...]); queries.nodes([...])          # the nodes found, with or without their edges
+queries.autocomplete('at2g38470', limit=50)            # names, synonyms, gene ids, fc ids, links, text
+```
+
+Each search returns `{"nodes": [...], "edges": [...], "query": [ids found], "missing": [ids not found],
+"truncated": bool}`. Ids are entity names and reaction ids. Edges run in the database's direction (input or
+modifier -> reaction -> output) with `source`, `target`, `edge_type`, `reaction_id`, `role`, `form`, `location`,
+`location_putative`, `organ`, `organ_putative`, `identifiers`. Options: `timeout` (seconds per query, default 10),
+`max_nodes` (default 1000: larger results are cut, `truncated` true, query nodes kept), `database`.
+
+Access `public` uses the rule of the public downloads (a source that isn't `other:`/`invented:`), computed live;
+entities are in the graph if they take part in a reaction of it.
+
 ## Tests
 
 Two test files are in `tests/`:
 
 - `test_pss_export.py` — unit tests for entity classes, reaction logic, and annotation handling; no database required
 - `test_integration.py` — integration tests for SBML and TabularQual export; requires a running Neo4j instance
+- `test_graph_queries.py` — the live graph queries against the former PSS Explorer search (networkx,
+  `legacy_explorer.py`) on the same database, public and restricted, directed and undirected
+  (`GRAPH_QUERIES_SAMPLE`, default 60 nodes); requires Neo4j
 
 Run with:
 ```bash
