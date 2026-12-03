@@ -479,7 +479,7 @@ def draw_nodes(ax, pos, nodes, highlight=()):
     g.add_nodes_from(nodes)
     geometry = {}
     scale = panel_scale(ax)
-    for n, (text, node_type, bold) in nodes.items():
+    for n, (text, node_type, bold) in sorted(nodes.items()):       # (sorted: a graph's node order can vary)
         shape, fill, border = node_style(node_type)
         shape, w, h = node_box(text, node_type, bold)
         w, h = w * scale, h * scale
@@ -515,7 +515,7 @@ def draw_edges(ax, g, pos, geometry, style_of, label_of=None):
     count = Counter()
     scale = panel_scale(ax)
     edges = g.edges(keys=True, data=True) if g.is_multigraph() else ((u, v, None, d) for u, v, d in g.edges(data=True))
-    for u, v, k, d in edges:
+    for u, v, k, d in sorted(edges, key=lambda e: tuple(map(str, e[:3]))):     # (a graph's edge order can vary)
         color, kind = style_of(d)
         dashed = str(d.get("directed")) == "False"
         connection = CONNECTIONS[count[(u, v)] % len(CONNECTIONS)]    # as networkx numbers parallel edges
