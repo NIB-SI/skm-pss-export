@@ -1148,10 +1148,16 @@ def file_name(reaction_type, effect):
 
 
 def git_version():
+    ''' git describe, "-dirty" for changes to tracked files other than the document's own (written by this run) '''
+    def git(*args):
+        return subprocess.run(["git", "-C", str(DOCS), *args], capture_output=True, text=True)
     try:
-        return subprocess.run(["git", "-C", str(DOCS), "describe", "--always", "--dirty"], capture_output=True,
-                              text=True, check=True).stdout.strip()
-    except (OSError, subprocess.CalledProcessError):
+        version = git("describe", "--always")
+        if version.returncode:
+            return "unknown"
+        changed = git("diff", "--quiet", "HEAD", "--", ":/", f":(exclude){OUT.relative_to(DOCS)}").returncode
+        return version.stdout.strip() + ("-dirty" if changed else "")
+    except OSError:
         return "unknown"
 
 
