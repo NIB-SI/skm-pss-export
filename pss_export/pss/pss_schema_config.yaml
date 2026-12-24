@@ -25,21 +25,22 @@ node_types:
 
 # the species whose genes are in the functional clusters' homologue lists (<code>_homologues);
 # exports can be limited to one of them (Arabidopsis is the default)
+# taxonomy: the NCBI Taxonomy id (the models' taxon)
 species:
-  ath:  {name: Arabidopsis thaliana, common_name: Arabidopsis}
-  stu:  {name: Solanum tuberosum, common_name: potato}
-  sly:  {name: Solanum lycopersicum, common_name: tomato}
-  mdo:  {name: Malus domestica, common_name: apple}
-  vvi:  {name: Vitis vinifera, common_name: grapevine}
-  ppe:  {name: Prunus persica, common_name: peach}
-  pavi: {name: Prunus avium, common_name: wild cherry}
-  pcer: {name: Prunus cerasifera, common_name: cherry plum}
-  pdul: {name: Prunus dulcis, common_name: almond}
-  parm: {name: Prunus armeniaca, common_name: apricot}
-  pcox: {name: Pyrus communis, common_name: pear}
-  psib: {name: Prunus sibirica, common_name: Siberian apricot}
-  osa:  {name: Oryza sativa, common_name: rice}
-  nta:  {name: Nicotiana tabacum, common_name: tobacco}
+  ath:  {name: Arabidopsis thaliana, common_name: Arabidopsis, taxonomy: 3702}
+  stu:  {name: Solanum tuberosum, common_name: potato, taxonomy: 4113}
+  sly:  {name: Solanum lycopersicum, common_name: tomato, taxonomy: 4081}
+  mdo:  {name: Malus domestica, common_name: apple, taxonomy: 3750}
+  vvi:  {name: Vitis vinifera, common_name: grapevine, taxonomy: 29760}
+  ppe:  {name: Prunus persica, common_name: peach, taxonomy: 3760}
+  pavi: {name: Prunus avium, common_name: wild cherry, taxonomy: 42229}
+  pcer: {name: Prunus cerasifera, common_name: cherry plum, taxonomy: 36595}
+  pdul: {name: Prunus dulcis, common_name: almond, taxonomy: 3755}
+  parm: {name: Prunus armeniaca, common_name: apricot, taxonomy: 36596}
+  pcox: {name: Pyrus communis, common_name: pear, taxonomy: 23211}
+  psib: {name: Prunus sibirica, common_name: Siberian apricot, taxonomy: 151440}
+  osa:  {name: Oryza sativa, common_name: rice, taxonomy: 4530}
+  nta:  {name: Nicotiana tabacum, common_name: tobacco, taxonomy: 4097}
 
 
 pathways:

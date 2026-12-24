@@ -30,10 +30,10 @@ class Reaction:
         # list attributes
         self.external_links = reaction_properties.get('external_links', [])
 
-        # export attribute
-        if export_notes is None:
-            export_notes = ""
-        self.export_notes = export_notes
+        # export attributes: notes on changes made at export time (model fixes), and whether the reaction was added
+        # by the model fixes (then it is not in PSS: no skm: link)
+        self.export_notes = export_notes or ""
+        self.added_by_model_fixes = False
 
         self.substrates = []
         self.products = []
@@ -56,6 +56,12 @@ class Reaction:
         # settings for preparing reactions
         self.include_conditions = include_conditions
         self.include_genes = include_genes
+
+    def add_export_note(self, note):
+        ''' Add a note on a change made at export time (export_notes: the notes joined with '; ') '''
+        notes = [n for n in self.export_notes.split('; ') if n]
+        if note not in notes:
+            self.export_notes = '; '.join(notes + [note])
 
     def add_edges(self, edge_list):
 

@@ -5,25 +5,30 @@
 # https://registry.identifiers.org/registry/skm), or for databases without an identifiers.org namespace (aracyc:
 # PMN) the first of url_templates whose pattern matches the id.
 # Links of other databases (invented:, other:, conceptual:, ...) are not annotations.
+# qualifier: the database's annotation qualifier; qualifiers: per kind of id, the qualifier of the first pattern that
+# matches the id (e.g. a KEGG pathway: the entity or reaction is part of it), else qualifier.
+# pattern: the ids the database accepts (identifiers.org's pattern); other ids are skipped with a warning.
+# pss_export.annotations.annotation_manager also sets qualifiers by context (genes of a family, complexes' components,
+# transitions of several reactions).
 
 databases:
   doi:
-    qualifier: "bqmodel:isDescribedBy"
+    qualifier: "bqbiol:isDescribedBy"
     display_name: "DOI"
     canonical_prefix: "doi"
-    reasoning: "Digital Object Identifier for scientific literature. Maps model provenance to published experiments, validating model layouts via model-level qualifiers."
+    reasoning: "Digital Object Identifier of a paper: the entity or reaction is described by it (bqbiol, the qualifier for what a model element represents; bqmodel:isDescribedBy is for the model itself)."
 
   pubmed:
-    qualifier: "bqmodel:isDescribedBy"
+    qualifier: "bqbiol:isDescribedBy"
     display_name: "PubMed"
     canonical_prefix: "pubmed"
-    reasoning: "PubMed identifier. Connects model kinetics, parameter values, or reactions directly to the source reference journal paper where they were empirically documented."
+    reasoning: "PubMed identifier of a paper: the entity or reaction is described by it."
 
   pmc:
-    qualifier: "bqmodel:isDescribedBy"
+    qualifier: "bqbiol:isDescribedBy"
     display_name: "PMC"
     canonical_prefix: "pmc"
-    reasoning: "PubMed Central open-access repository references. Performs identical literature provenance tracking as standard PMIDs using model-level descriptors."
+    reasoning: "PubMed Central identifier of a paper: the entity or reaction is described by it."
 
   chebi:
     qualifier: "bqbiol:is"
@@ -39,18 +44,27 @@ databases:
 
   kegg:
     qualifier: "bqbiol:isVersionOf"
+    qualifiers:
+      - pattern: "(map|[a-z]{3,4})[0-9]{5}"    # a pathway map, e.g. map00908, ath04075
+        qualifier: "bqbiol:isPartOf"
     display_name: "KEGG"
     canonical_prefix: "kegg"
     reasoning: "KEGG maps broad pathways, orthology groups, and generalized compound entries. Because a generic KEGG ID often represents a family of specific structural variants or abstract pathways, 'isVersionOf' is mathematically more accurate than an exact identity match."
 
   biocyc:
     qualifier: "bqbiol:isVersionOf"
+    qualifiers:
+      - pattern: "(.*:)?(PWY-.*|.*-PWY)"         # a pathway, e.g. META:PWY-4203, META:SUCSYN-PWY
+        qualifier: "bqbiol:isPartOf"
     display_name: "MetaCyc"
     canonical_prefix: "biocyc"
     reasoning: "MetaCyc represents curated metabolic pathways. Models map individual reaction components or whole networks to these conceptual pathway structures, signifying that the model element is a specific context version of that master metabolic entity."
 
   aracyc:
     qualifier: "bqbiol:isVersionOf"
+    qualifiers:
+      - pattern: "PWY-.*|.*-PWY"                 # a pathway, e.g. PWY-4203, ETHYL-PWY
+        qualifier: "bqbiol:isPartOf"
     display_name: "AraCyc"
     canonical_prefix: "aracyc"
     url_templates:
@@ -120,6 +134,7 @@ databases:
 
   skm:
     qualifier: "bqbiol:is"
+    pattern: "(rx|fc)[0-9]{5}"
     display_name: "SKM"
     canonical_prefix: "skm"
     reasoning: "Stress Knowledge Map (internal entity identifier)"

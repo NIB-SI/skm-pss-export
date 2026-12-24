@@ -30,7 +30,7 @@ import subprocess
 from collections import defaultdict
 from xml.etree import ElementTree as ET
 
-from ..annotations.annotation_manager import annotation_manager
+from ..annotations.annotation_manager import node_annotations, reaction_annotations
 from ..entity_classes import IDTracker
 from ..pss.config import pss_export_config
 from ..pss.pss_reaction_definitions import participant_roles, reaction_classes
@@ -349,9 +349,10 @@ class SBGN(IDTracker):
     def bbox(parent, x, y, w, h):
         ET.SubElement(parent, q('bbox'), x=f'{x:.1f}', y=f'{y:.1f}', w=f'{w:.1f}', h=f'{h:.1f}')
 
-    def annotation(self, element, id_, links, properties):
-        ''' MIRIAM annotations (and, for Newt, its custom properties) in the element's extension '''
-        annotations, skipped = annotation_manager.process_node(links)
+    def annotation(self, element, id_, annotated, properties):
+        ''' MIRIAM annotations (annotated: the annotations and the links that could not be used; and, for Newt, its
+        custom properties) in the element's extension '''
+        annotations, skipped = annotated
         for link in skipped:
             print(f"SBGN: warning, skipping or could not parse external link of {id_}: {link}")
         properties = {k: v for k, v in properties.items() if v} if self.newt else {}
@@ -398,14 +399,14 @@ class SBGN(IDTracker):
         node, reaction = glyph.get('node'), glyph.get('reaction')
         if node:
             self.notes(element, [('description', node.description)])
-            self.annotation(element, id_, node.links(self.pss_adapter.species),
+            self.annotation(element, id_, node_annotations(node, self.pss_adapter.nodes, self.pss_adapter.species),
                             {'name': node.name, 'location': glyph['location'], 'pathway': node.pathway,
                              'functional_cluster_id': node.functional_cluster_id})
         elif reaction:
             self.notes(element, [('reaction', reaction.reaction_id), ('type', reaction.reaction_type),
                                  ('mechanism', reaction.reaction_mechanism),
                                  ('evidence', reaction.evidence_sentence), ('export notes', reaction.export_notes)])
-            self.annotation(element, id_, [f'skm:{reaction.reaction_id}'] + list(reaction.external_links or []),
+            self.annotation(element, id_, reaction_annotations(reaction),
                             {'name': reaction.reaction_id, 'reaction_type': reaction.reaction_type,
                              'pathway': self.reaction_pathways.get(reaction.reaction_id)})
 

@@ -52,7 +52,7 @@ def adapter(*reactions):
     return SimpleNamespace(
         nodes=NODES, reactions={r.reaction_id: r for r in reactions},
         model_reaction_ids=[r.reaction_id for r in reactions], additional_reactions=[],
-        include_genes=False, nodes_to_ignore=[], species=None, reaction_pathways={"rx1": ["JA"]},
+        include_genes=False, nodes_to_ignore=[], species=None, reaction_pathways={"rx00001": ["JA"]},
         model_id="pss", model_name="PSS", model_description=None, model_version=None, access="public",
         species_description="all species", export_datetime="2026-10-06", model_fixes_applied=None)
 
@@ -63,7 +63,7 @@ def write(tmp_path, *reactions, newt=False):
     return ET.parse(path).getroot().find("s:map", NS)
 
 
-TRANSCRIPTION = reaction("rx1", "transcriptional/translational activation", "activation",
+TRANSCRIPTION = reaction("rx00001", "transcriptional/translational activation", "activation",
                          [("JAZ1", "gene", "nucleus", "SUBSTRATE"), ("JAZ1", "protein", "cytoplasm", "PRODUCT"),
                           ("MYC2", "protein_active", "nucleus", "ACTIVATES")])
 BINDING = reaction("rx2", "binding/oligomerisation", "activation",
@@ -78,10 +78,10 @@ def test_glyphs_and_arcs(tmp_path):
     glyphs = {g.get("id"): g for g in m.findall("s:glyph", NS)}
     arcs = {(a.get("source"), a.get("class"), a.get("target")) for a in m.findall("s:arc", NS)}
     # transcription: the gene template as necessary stimulation, made from a source and sink
-    assert ("s_JAZ1_nuc_g", "necessary stimulation", "rx1") in arcs
-    assert ("rx1.source", "consumption", "rx1.in") in arcs and glyphs["rx1.source"].get("class") == "source and sink"
-    assert ("rx1.out", "production", "s_JAZ1_cyt_p") in arcs
-    assert ("s_MYC2_nuc_pa", "stimulation", "rx1") in arcs
+    assert ("s_JAZ1_nuc_g", "necessary stimulation", "rx00001") in arcs
+    assert ("rx00001.source", "consumption", "rx00001.in") in arcs and glyphs["rx00001.source"].get("class") == "source and sink"
+    assert ("rx00001.out", "production", "s_JAZ1_cyt_p") in arcs
+    assert ("s_MYC2_nuc_pa", "stimulation", "rx00001") in arcs
     # binding: association; degradation: a sink
     assert glyphs["rx2"].get("class") == "association"
     assert ("rx3.out", "production", "rx3.sink") in arcs
@@ -99,7 +99,7 @@ def test_compartments(tmp_path):
     glyphs = {g.get("id"): g for g in m.findall("s:glyph", NS)}
     assert glyphs["s_MYC2_nuc_pa"].get("compartmentRef") == "c_nuc"
     assert glyphs["c_nuc"].get("compartmentRef") == "c_cyt"
-    assert glyphs["rx1"].get("compartmentRef") is None          # processes are in no compartment
+    assert glyphs["rx00001"].get("compartmentRef") is None          # processes are in no compartment
 
     def box(g):
         return [float(g.find("s:bbox", NS).get(k)) for k in "xywh"]
@@ -114,8 +114,8 @@ def test_annotations(tmp_path):
     glyphs = {g.get("id"): g for g in m.findall("s:glyph", NS)}
     links = {li.get(f"{{{sbgn_api.RDF_NS}}}resource") for li in glyphs["s_MYC2_nuc_pa"].iterfind(".//bqbiol:is//rdf:li", NS)}
     assert links == {"http://identifiers.org/uniprot:Q39204", "http://identifiers.org/skm:fc00001"}
-    reaction_links = {li.get(f"{{{sbgn_api.RDF_NS}}}resource") for li in glyphs["rx1"].iterfind(".//rdf:li", NS)}
-    assert reaction_links == {"http://identifiers.org/skm:rx1", "http://identifiers.org/pubmed:1"}
+    reaction_links = {li.get(f"{{{sbgn_api.RDF_NS}}}resource") for li in glyphs["rx00001"].iterfind(".//rdf:li", NS)}
+    assert reaction_links == {"http://identifiers.org/skm:rx00001", "http://identifiers.org/pubmed:1"}
     assert not list(m.iterfind(".//sio:SIO_000223", NS))           # Newt's custom properties: Newt variant only
     assert m.find("s:extension", NS) is None
 

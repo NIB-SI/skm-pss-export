@@ -292,10 +292,10 @@ class TestAnnotationManager:
         assert result[0].curie == "uniprot:P12345"
         assert result[0].url == "http://identifiers.org/uniprot:P12345"
 
-    def test_canonical_prefix_and_model_qualifier(self, am):
+    def test_canonical_prefix_and_paper_qualifier(self, am):
         result, _ = am.process_node(["tair.name:AT2G38470", "doi:10.1/x"])
         assert result[0].curie == "tair.name:AT2G38470"
-        assert (result[1].namespace, result[1].qualifier) == ("bqmodel", "isDescribedBy")
+        assert (result[1].namespace, result[1].qualifier) == ("bqbiol", "isDescribedBy")
 
     def test_identifiers_org_curies(self, am):
         """ the links as PSS stores them (#42): CURIEs, with their prefix's case in the url """
@@ -595,6 +595,7 @@ def fake_collector(monkeypatch):
             include_genes = False
             access = "public"
             nodes_to_ignore = []
+            reaction_filter = pathway_filter = False
 
             def __init__(self, graph_db, species=None, **kwargs):
                 seen.update(kwargs, species=species)
@@ -694,7 +695,7 @@ class TestSBMLExport:
         terms = {(cv.getQualifierType(), cv.getResourceURI(i))
                  for cv in rxn.getCVTerms() for i in range(cv.getNumResources())}
         assert terms == {(libsbml.BIOLOGICAL_QUALIFIER, "http://identifiers.org/skm:rx00001"),
-                         (libsbml.MODEL_QUALIFIER, "http://identifiers.org/doi:10.1/x")}
+                         (libsbml.BIOLOGICAL_QUALIFIER, "http://identifiers.org/doi:10.1/x")}
 
     def test_tair_links_only_for_ath(self, adapter):
         import libsbml
@@ -704,6 +705,12 @@ class TestSBMLExport:
 
     def test_species_note(self, model):
         assert "species:Arabidopsis thaliana (ath)" in model.getNotesString()
+
+    def test_taxon(self, model):
+        import libsbml
+        terms = [(cv.getBiologicalQualifierType(), cv.getResourceURI(i))
+                 for cv in model.getCVTerms() for i in range(cv.getNumResources())]
+        assert terms == [(libsbml.BQB_HAS_TAXON, "http://identifiers.org/taxonomy:3702")]
 
     @pytest.mark.parametrize("match, joiner", [("any", "or"), ("all", "and")])
     def test_several_species(self, adapter, match, joiner):

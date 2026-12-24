@@ -37,9 +37,9 @@ def neo4j_common_params(func):
 
 def export_common_params(func):
     # model_id, model_name, model_description, etc
-    @click.option("--model-id", default="my_pss_model", help="Model ID to use in export.")
-    @click.option("--model-name", default="PSS Model", help="Model name to use in export.")
-    @click.option("--model-description", default="Model exported from the Plant Stress Signalling knowledge graph (PSS) available at https://skm.nib.si using the skm-pss-export package.", help="Model description to use in export.")
+    @click.option("--model-id", default=None, help="Model ID (default: from the selection, e.g. pss_public_ath_20261224).")
+    @click.option("--model-name", default=None, help="Model name (default: from the selection, e.g. 'PSS (public, Arabidopsis thaliana, 2026-12-24)').")
+    @click.option("--model-description", default=None, help="Model description (default: exported from PSS, https://skm.nib.si, with pss-export).")
     @click.option("--model-version", default=None, help="Version of the exported model, e.g. the PSS version.")
     @click.option("--creator", default=None, help="Creator of the model, in the format of: familyName | givenName | organization | email. Can be specified multiple times for multiple creators.", multiple=True)
     @functools.wraps(func)

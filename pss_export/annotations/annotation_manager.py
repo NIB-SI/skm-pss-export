@@ -1,6 +1,6 @@
 import re
 import yaml
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Dict, Any, Tuple, List, Optional
 
@@ -80,11 +80,16 @@ class AnnotationManager:
                 continue
 
             local_id = local_id.strip()
-            namespace, qualifier = meta.get("qualifier", self.DEFAULT_QUALIFIER).split(":", 1)
+            if "pattern" in meta and not re.fullmatch(meta["pattern"], local_id):
+                invalid_refs.append(ref)         # not an id of the database, e.g. skm:activation_PP2C_pa_cyt
+                continue
+            qualifier = next((q["qualifier"] for q in meta.get("qualifiers", []) if re.fullmatch(q["pattern"], local_id)),
+                             meta.get("qualifier", self.DEFAULT_QUALIFIER))
+            namespace, qualifier = qualifier.split(":", 1)
             templates = meta.get("url_templates", [])
             url_template = next((t["url"] for t in templates if re.fullmatch(t["pattern"], local_id)), None)
             if templates and url_template is None:
-                invalid_refs.append(ref)         # e.g. skm:<something else than rx/fc>
+                invalid_refs.append(ref)
                 continue
             annotations.append(Annotation(
                 namespace=namespace,
@@ -98,3 +103,52 @@ class AnnotationManager:
 
 # shared instance
 annotation_manager = AnnotationManager()
+
+
+# The annotations of the model elements: the links of the registry, with the qualifiers that depend on the context.
+
+def as_qualifier(annotations, qualifier):
+    return [replace(a, namespace="bqbiol", qualifier=qualifier) for a in annotations]
+
+
+def node_annotations(node, nodes, species):
+    """ The annotations of an entity (its links, see Node.links) and the links that could not be used.
+
+    The genes of a functional cluster (tair.name) are versions of it when there are several (hasVersion), the
+    cluster itself when there is one (is). A complex has its components' identities as parts (hasPart: their
+    skm: functional cluster, ChEBI, ... links with the qualifier is, not their genes). """
+    annotations, skipped = annotation_manager.process_node(node.links(species))
+    genes = [a for a in annotations if a.prefix == "tair.name"]
+    if len(genes) > 1:
+        annotations = [a for a in annotations if a.prefix != "tair.name"] + as_qualifier(genes, "hasVersion")
+    for name in node.components:
+        component = nodes.get(name)
+        if component is None:
+            continue
+        identities, _ = annotation_manager.process_node(component.links(None))
+        annotations += as_qualifier([a for a in identities if a.qualifier == "is" and a.prefix != "tair.name"],
+                                    "hasPart")
+    return list(dict.fromkeys(annotations)), skipped
+
+
+def reaction_links(reaction):
+    """ A reaction's links: the reaction in SKM (skm:rx…, not for the reactions the model fixes add: they are not
+    in PSS) and its curated external links """
+    own = [] if reaction.added_by_model_fixes else [f"skm:{reaction.reaction_id}"]
+    return own + list(reaction.external_links or [])
+
+
+def reaction_annotations(reaction):
+    """ The annotations of a reaction, and the links that could not be used """
+    return annotation_manager.process_node(reaction_links(reaction))
+
+
+def transition_annotations(reactions):
+    """ The annotations of a Boolean rule (a TabularQual transition) made from reactions, and the links that
+    could not be used: the reactions' links, the reactions in SKM as its parts (hasPart) when there are several """
+    links = list(dict.fromkeys(link for reaction in reactions for link in reaction_links(reaction)))
+    annotations, skipped = annotation_manager.process_node(links)
+    if len(reactions) > 1:
+        own = [a for a in annotations if a.prefix == "skm"]
+        annotations = as_qualifier(own, "hasPart") + [a for a in annotations if a.prefix != "skm"]
+    return annotations, skipped

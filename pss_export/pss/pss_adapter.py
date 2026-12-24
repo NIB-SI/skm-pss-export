@@ -62,8 +62,11 @@ class PSSAdapter():
             Database connection settings. Any setting not given is read from
             the environment (MY_NEO4J_URI, MY_NEO4J_USER, MY_NEO4J_PASSWORD),
             or from a .env file in the current folder.
-        model_id, model_name, model_description : str, optional
-            Model metadata to use in exports.
+        model_id, model_name : str, optional
+            The models' id and name; by default made from the selection (access, species, limited to reactions
+            or pathways, date), e.g. pss_public_ath_20261224 and "PSS (public, Arabidopsis thaliana, 2026-12-24)".
+        model_description : str, optional
+            The models' description.
         model_version : str, optional
             Version of the exported model, e.g. the PSS version.
         creator : list of str, optional
@@ -90,8 +93,10 @@ class PSSAdapter():
         self.model_fixes_applied = None     # number of model fixes applied (None: none run)
         self._with_model_fixes = None
 
-        self.model_id = model_id or "pss_exported_model"
-        self.model_name = model_name or "PSS Exported Model"
+        # None: made from the selection (model_id, model_name)
+        self._model_id = model_id
+        self._model_name = model_name
+        self.selection = None                # 'reactions' or 'pathways' if the collection was limited to them
         self.model_description = model_description or "Model exported from the Plant Stress Signalling knowledge graph (PSS) available at https://skm.nib.si using the skm-pss-export package."
         self.model_version = model_version
 
@@ -164,6 +169,7 @@ class PSSAdapter():
 
         self.export_datetime = datetime.now().isoformat()
         self.access = collector.access
+        self.selection = 'reactions' if collector.reaction_filter else 'pathways' if collector.pathway_filter else None
         self.nodes_to_ignore = collector.nodes_to_ignore     # models only
 
         # needed for model fixes
@@ -188,6 +194,52 @@ class PSSAdapter():
             return "all species"
         joiner = " and " if self.species_match == 'all' else " or "
         return joiner.join(f"{pss_schema_config.species[code]['name']} ({code})" for code in codes)
+
+    @property
+    def model_id(self):
+        ''' The models' id: as given, or made from the selection: pss_<access>_<species codes, or all>[_selection]_<date>,
+        e.g. pss_public_ath_20261224 (an SBML SId) '''
+        if self._model_id:
+            return self._model_id
+        if self.access is None:
+            return 'pss'
+        codes = species_codes(self.species)
+        parts = ['pss', self.access, '_'.join(codes) if codes else 'all']
+        if self.selection:
+            parts.append('selection')
+        parts.append(self.export_datetime[:10].replace('-', ''))
+        return '_'.join(parts)
+
+    @model_id.setter
+    def model_id(self, value):
+        self._model_id = value
+
+    @property
+    def model_name(self):
+        ''' The models' name: as given, or made from the selection, e.g. "PSS (public, Arabidopsis thaliana,
+        2026-12-24)", "PSS (restricted, all species, selected reactions, 2026-12-24)" '''
+        if self._model_name:
+            return self._model_name
+        if self.access is None:
+            return 'PSS'
+        codes = species_codes(self.species)
+        joiner = ' and ' if self.species_match == 'all' else ' or '
+        parts = [self.access, joiner.join(pss_schema_config.species[c]['name'] for c in codes) if codes else 'all species']
+        if self.selection:
+            parts.append(f'selected {self.selection}')
+        parts.append(self.export_datetime[:10])
+        return f"PSS ({', '.join(parts)})"
+
+    @model_name.setter
+    def model_name(self, value):
+        self._model_name = value
+
+    @property
+    def taxa(self):
+        ''' The NCBI Taxonomy ids of the species collected for, as CURIEs (taxonomy:3702), every species without a
+        species filter: the models' taxon '''
+        codes = species_codes(self.species) or tuple(pss_schema_config.species)
+        return [f"taxonomy:{pss_schema_config.species[code]['taxonomy']}" for code in codes]
 
     def model_fixes(self, interactive=False, apply_fixes=True):
         ''' Identify model fixes to the collected reactions, and apply them (apply_fixes), or ask for each

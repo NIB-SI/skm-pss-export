@@ -32,8 +32,11 @@ collected reactions, and the collected reactions stay as they are:
    adapter.export("sbml", filename="model.xml")                                    # exactly PSS
    adapter.export("sbml", filename="model-with-model-fixes.xml", model_fixes=True)  # connected
 
-The fixed models say so in their model notes (BoolNet: in the comments at the top), and the changed
-or added reactions say so in theirs (BoolNet: the added reactions are named in the rules' comments).
+The fixed models say so in their model notes (BoolNet: in the comments at the top). The reactions a
+fix changed or added say so in their notes (SBML, SBGN; e.g. "Added by pss-export (model fix), not in
+PSS: transport to where the node is used, from where it is made"), and are marked where the rules
+list their reactions (TabularQual transitions' notes, BoolNet comments: "(added by the model fixes)",
+"(changed by the model fixes)"). The added reactions have no ``skm:`` link, as they are not in PSS.
 
 On the command line (the model commands, see :doc:`cli`), ``--model-fixes-identify`` lists the
 fixes, and with ``--model-fixes-apply`` they are applied before the model is written:
