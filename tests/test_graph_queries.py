@@ -13,7 +13,7 @@ import pytest
 from neo4j import GraphDatabase
 
 from pss_export import PSSAdapter
-from pss_export.graph_queries import GraphQueries
+from pss_export.graph_queries import MAX_PATH_QUERY_NODES, GraphQueries
 import legacy_explorer as legacy
 
 URI = os.getenv("MY_NEO4J_URI", "bolt://localhost:7687")
@@ -140,6 +140,6 @@ def test_limits(driver):
     result = queries.neighbourhood(['ABA'])
     assert result['truncated'] and len(result['nodes']) <= 5 and 'ABA' in result['query']
     with pytest.raises(ValueError):
-        queries.paths([f'x{i}' for i in range(11)])
+        queries.paths([f'x{i}' for i in range(MAX_PATH_QUERY_NODES + 1)])
     with pytest.raises(ValueError):
         GraphQueries(driver, 'everyone')
