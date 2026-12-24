@@ -4,11 +4,12 @@ BoolNet: the Boolean model in the BoolNet format ("targets, factors", one rule p
 machinery, species ids and rules); species without a rule of their own (inputs) keep their value ("x, x"),
 as BoolNet needs every variable defined. Comments after the header give the model's notes (as the SBML and
 TabularQual models' notes: description, version, access, species, source, export date, model fixes), and a comment
-above each rule lists the reactions it is built from.
+above each rule lists the reactions it is built from (marked if the model fixes added or changed them).
 Optionally a node file: per species id its PSS node, display label, form, location and type.
 '''
 from ..entity_classes import Node
 from ..utils import MODEL_FIXES_NOTE, write_tsv
+from .boolean import reaction_label
 
 NODE_COLUMNS = ['id', 'display_label', 'name', 'node_type', 'form', 'location']
 
@@ -20,7 +21,7 @@ def model_notes(adapter):
              ('species', adapter.species_description), ('source', 'https://skm.nib.si'),
              ('export date', adapter.export_datetime)]
     if adapter.model_fixes_applied is not None:
-        notes.append(('model fixes', MODEL_FIXES_NOTE.format(n=adapter.model_fixes_applied, marked="the added reactions are named in the rules' comments")))
+        notes.append(('model fixes', MODEL_FIXES_NOTE.format(n=adapter.model_fixes_applied, marked="marked in the rules' comments")))
     return [f"{key}: {' '.join(str(value).split())}" for key, value in notes if value]
 
 
@@ -32,7 +33,7 @@ def create_boolnet(tabqual, filename, nodes_file=None):
     lines = ['targets, factors'] + [f'# {line}' for line in model_notes(tabqual.pss_adapter)]
     for target in targets:
         if target in transitions:
-            reactions = tabqual.rules_rx[target]
+            reactions = [reaction_label(tabqual.pss_adapter.reactions[r]) for r in tabqual.rules_rx[target]]
             lines += [f"# {', '.join(reactions)}", f'{target}, {transitions[target].rule}']
     inputs = [t for t in targets if t not in transitions]
     if inputs:

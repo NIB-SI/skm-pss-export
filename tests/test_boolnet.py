@@ -9,6 +9,7 @@ def fake_model(model_fixes_applied=None):
     adapter = SimpleNamespace(model_name='PSS', model_description='A model\nof PSS', model_version='1.0',
                               access='public', species_description='ath (Arabidopsis thaliana)',
                               export_datetime='2026-12-24T10:00:00', model_fixes_applied=model_fixes_applied)
+    adapter.reactions = {'rx00001': SimpleNamespace(reaction_id='rx00001', added_by_model_fixes=False, export_notes='')}
     return SimpleNamespace(pss_adapter=adapter, species_dict={'s_a': None, 's_b': None},
                            transitions=[SimpleNamespace(target='s_b', rule='s_a')],
                            rules_rx={'s_b': ['rx00001']})

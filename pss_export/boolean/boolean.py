@@ -22,6 +22,15 @@ and return a dict of the species the reaction sets and their rule,
 :func:`~pss_export.boolean.boolean.rule_composer` combines the rules of the reactions that set a species.
 '''
 
+def reaction_label(reaction):
+    ''' A reaction's id for the notes of a rule, marked if the model fixes added or changed it '''
+    if reaction.added_by_model_fixes:
+        return f'{reaction.reaction_id} (added by the model fixes)'
+    if reaction.export_notes:
+        return f'{reaction.reaction_id} (changed by the model fixes)'
+    return reaction.reaction_id
+
+
 def rule_composer(species_id, activation_rules, inhibition_rules):
     ''' A species' rule from the rules of the reactions that set it: any activation, and none of the inhibitions
     (without an activation, the species keeps its value until inhibited). None without rules. '''

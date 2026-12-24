@@ -34,6 +34,24 @@ Documentation site, `to-boolnet`, `ExportFormat.docs`; the BoolNet file has the 
 - `pss_export.pss` is a regular package (an `__init__.py`); docstrings fixed where they didn't render (reST lists
   and literal blocks, NumPy parameters, property summaries), and the package docstrings added.
 
+Annotations (the exported models' annotations change; no API changes):
+
+- All qualifiers are biological (`bqbiol`): papers are `isDescribedBy` (was `bqmodel:isDescribedBy` in SBML and SBGN).
+- Qualifiers per kind of id: KEGG maps and BioCyc/AraCyc pathways are `isPartOf` (the other ids of these databases
+  stay `isVersionOf`).
+- The genes of a functional cluster with several genes are `hasVersion` (one gene: `is`); complexes have their
+  components' identities as `hasPart`; a TabularQual transition of several reactions has them as `hasPart`.
+- The reactions added by the model fixes have no `skm:` link (they are not in PSS); `skm:` ids are checked against
+  identifiers.org's pattern.
+- The models have the taxa of the species exported for (SBML `bqbiol:hasTaxon`, TabularQual `Taxon`); the NCBI
+  Taxonomy ids are in `pss_schema_config.yaml` (`species: ... taxonomy`).
+- One default model id and name, made from the selection (access, species, limited to reactions or pathways, date),
+  e.g. `pss_public_ath_20261224` and "PSS (public, Arabidopsis thaliana, 2026-12-24)"; `model_id`/`model_name` (CLI
+  `--model-id`/`--model-name`) override them. Before, every export was `pss_exported_model` (CLI: `my_pss_model`).
+- Model fixes' notes are readable ("Added by pss-export (model fix), not in PSS: ...", "Changed by ..."), one per fix,
+  joined with `; ` (the fix codes ran together); TabularQual transitions' notes and BoolNet's comments mark the reactions
+  the model fixes added or changed.
+
 ## 0.4.0 (2026-11-30)
 
 Live graph queries (no breaking changes).

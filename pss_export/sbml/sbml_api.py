@@ -9,7 +9,7 @@ from libsbml import (SBMLDocument, writeSBMLToFile, writeSBMLToString,
 
 from ..entity_classes import IDTracker, Node, Species, SpeciesType, SpeciesReference, Reaction
 from ..pss.pss_reaction_definitions import participant_roles
-from ..annotations.annotation_manager import annotation_manager
+from ..annotations.annotation_manager import IDENTIFIERS_ORG, node_annotations, reaction_annotations
 from ..pss.config import pss_export_config
 from ..utils import MODEL_FIXES_NOTE
 
@@ -101,7 +101,8 @@ class SBML(SBMLDocument, IDTracker):
 
     def add_model_metadata(self):
         ''' Model name, notes (description, version, access, species, source, export
-        date) and, if there are creators, the model history. '''
+        date), the taxa of the species exported for (bqbiol:hasTaxon) and, if there are creators, the model
+        history. '''
 
         adapter = self.pss_adapter
         model = self.sbml_model
@@ -117,6 +118,13 @@ class SBML(SBMLDocument, IDTracker):
         SBML.add_note(model, 'export date', adapter.export_datetime)
         if adapter.model_fixes_applied is not None:
             SBML.add_note(model, 'model fixes', MODEL_FIXES_NOTE.format(n=adapter.model_fixes_applied, marked="marked in the reactions' export_notes"))
+
+        # the species exported for (the models' taxon)
+        for taxon in adapter.taxa:
+            cv = libsbml.CVTerm(libsbml.BIOLOGICAL_QUALIFIER)
+            cv.setBiologicalQualifierType(libsbml.BQB_HAS_TAXON)
+            check(cv.addResource(f"{IDENTIFIERS_ORG}/{taxon}"), f'add taxon {taxon}')
+            check(model.addCVTerm(cv), f'add taxon {taxon} to the model')
 
         if adapter.creators:
             history = libsbml.ModelHistory()
@@ -222,7 +230,7 @@ class SBML(SBMLDocument, IDTracker):
         the groups of its entity's pathways (add_pathway_groups). '''
 
         node = self.node(species)
-        annotations, skipped_links = annotation_manager.process_node(node.links(self.pss_adapter.species))
+        annotations, skipped_links = node_annotations(node, self.pss_adapter.nodes, self.pss_adapter.species)
         for skipped in skipped_links:
             print(f"SBML: warning, skipping or could not parse external link for species {species.name}: {skipped}")
 
@@ -368,8 +376,7 @@ class SBML(SBMLDocument, IDTracker):
             if reaction.kinetic_law_sbo:
                 kinetic_law.setSBOTerm(reaction.kinetic_law_sbo)
 
-        links = [f"skm:{reaction.reaction_id}"] + list(reaction.external_links or [])
-        annotations, skipped_links = annotation_manager.process_node(links)
+        annotations, skipped_links = reaction_annotations(reaction)
         for skipped in skipped_links:
             print(f"SBML: warning, skipping or could not parse external link for reaction {reaction.reaction_id}: {skipped}")
         for annotation in annotations:

@@ -93,6 +93,24 @@ class ModelFixTypes:
         """Get the explanation for a given fix type."""
         return cls._explanations.get(fix_type, "Unknown fix type.") + f" ({fix_type})"
 
+    # What a fix did, for the notes of the reactions it changed or added (export_notes)
+    _notes = {
+        FORM_PROTEIN_PRODUCT_ACTIVE: "the product is made in its active form (protein_active), where it is used",
+        FORM_COMPLEX_SUBSTRATE_ACTIVE: "the substrate is the active protein form (protein_active)",
+        FORM_COMPLEX_PRODUCT_ACTIVE: "the product is the active complex form (complex_active)",
+        LOC_TRANSPORT_TO_CONSUMED: "transport to where the node is used, from where it is made",
+        LOC_TRANSPORT_FROM_PRODUCED: "transport from where the node is made, to where it is used",
+        LOC_TRANSPORT_PROTEIN_ER_TO_CYT: "transport of the protein from the endoplasmic reticulum to the cytoplasm",
+        LOC_TRANSPORT_FROM_CYT: "transport from the cytoplasm to where the node is used",
+        FORM_ACTIVATION_FROM_INACTIVE: "activation from the inactive form (the active form was only switched off)",
+    }
+
+    @classmethod
+    def get_note(cls, fix_type, added=False):
+        ''' The note of a reaction that a fix changed, or added (then it is not in PSS) '''
+        what = 'Added by pss-export (model fix), not in PSS' if added else 'Changed by pss-export (model fix)'
+        return f"{what}: {cls._notes.get(fix_type, 'unknown fix')} ({fix_type})"
+
 
 class ReactionFix:
     '''Hold the info to be able to apply a reaction fix later.'''
@@ -839,7 +857,7 @@ class ModelFixer:
                             )
                             species.compartment = fix.new_location
                         num_fixes_applied += 1
-                reaction.export_notes += fix.fix_type
+                reaction.add_export_note(ModelFixTypes.get_note(fix.fix_type))
 
             elif isinstance(fix, TransportReaction):
                 # Create a new transport reaction
@@ -857,7 +875,7 @@ class ModelFixer:
                 new_reaction = Reaction(
                     reaction_id=reaction_id,
                     reaction_type=reaction_types.TRANSLOCATION,
-                    export_notes=fix.fix_type,
+                    export_notes=ModelFixTypes.get_note(fix.fix_type, added=True),
                     # as the translocations in PSS: without it, no Boolean rule is built (boolnet, TabularQual)
                     reaction_properties={'reaction_effect': 'activation'},
                     include_genes=self.pss_adapter.include_genes
@@ -865,6 +883,7 @@ class ModelFixer:
                 new_reaction.add_substrate(Species(fix.name, fix.form, fix.source_compartment))
                 new_reaction.add_product(Species(fix.name, fix.form, fix.target_compartment))
 
+                new_reaction.added_by_model_fixes = True
                 self.pss_adapter.reactions[reaction_id] = new_reaction
                 self.pss_adapter.additional_reactions.append(reaction_id)
                 num_fixes_applied += 1
@@ -884,13 +903,14 @@ class ModelFixer:
                 new_reaction = Reaction(
                     reaction_id=reaction_id,
                     reaction_type=reaction_types.PROTEIN_ACTIVATION,
-                    export_notes=fix.fix_type,
+                    export_notes=ModelFixTypes.get_note(fix.fix_type, added=True),
                     reaction_properties={'reaction_effect': 'activation'},
                     include_genes=self.pss_adapter.include_genes
                 )
                 new_reaction.add_substrate(Species(fix.name, fix.inactive_form, fix.compartment))
                 new_reaction.add_product(Species(fix.name, fix.form, fix.compartment))
 
+                new_reaction.added_by_model_fixes = True
                 self.pss_adapter.reactions[reaction_id] = new_reaction
                 self.pss_adapter.additional_reactions.append(reaction_id)
                 num_fixes_applied += 1

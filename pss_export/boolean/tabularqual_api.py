@@ -17,14 +17,15 @@ from tabularqual.types import Person as TabularQualPerson
 from tabularqual.spreadsheet_writer import write_spreadsheet
 
 from ..entity_classes import IDTracker, Node, Species, SpeciesType, SpeciesReference, Reaction
-from .boolean import reaction_rule_constructor, rule_composer
+from .boolean import reaction_label, reaction_rule_constructor, rule_composer
 
-from ..annotations.annotation_manager import annotation_manager
+from ..annotations.annotation_manager import node_annotations, transition_annotations
 from ..utils import MODEL_FIXES_NOTE
 
-def tabularqual_annotations(links):
-    ''' (qualifier, curie) pairs for TabularQual, and the links that could not be used '''
-    annotations, skipped_links = annotation_manager.process_node(links)
+def tabularqual_annotations(annotated):
+    ''' (qualifier, curie) pairs for TabularQual (its qualifiers are all bqbiol), and the links that could not be
+    used '''
+    annotations, skipped_links = annotated
     return [(a.qualifier, a.curie) for a in annotations], skipped_links
 
 #-------------------------------------
@@ -82,14 +83,14 @@ class TabularQual(IDTracker):
 
         notes = [self.pss_adapter.model_description, f"Species: {self.pss_adapter.species_description}"]
         if self.pss_adapter.model_fixes_applied is not None:
-            notes.append("Model fixes: " + MODEL_FIXES_NOTE.format(n=self.pss_adapter.model_fixes_applied, marked="the added reactions are named in the transitions' notes"))
+            notes.append("Model fixes: " + MODEL_FIXES_NOTE.format(n=self.pss_adapter.model_fixes_applied, marked="marked in the transitions' notes"))
         versions = [self.pss_adapter.model_version or "1.0.0"]
 
         source_urls = ["https://skm.nib.si"]
         described_by = [] # "Publication"
         derived_from = [] # "Origin_publication"
         biological_processes = []
-        taxons = []
+        taxons = self.pss_adapter.taxa
         created_iso = self.pss_adapter.export_datetime
         modified_iso = None
         creators = [TabularQualPerson(
@@ -126,15 +127,10 @@ class TabularQual(IDTracker):
             species.set_id(species_id)
             return species_id
 
-        # annotations... use fc id and "external_links" (list of <db.:<id>), parse to (qulaifier, db:id)
-
-        # external links, functional cluster (skm:) and Arabidopsis genes (tair:)
+        # its links (external links, functional cluster, Arabidopsis genes; a complex's components)
         node = self.pss_adapter.nodes.get(species.name) or Node(species.name)
-        links = node.links(self.pss_adapter.species)
-
-        # Process the entire reference array using the pre-warmed TabularQual strategy
-        # Unrecognized or malformed links will naturally fall into the 'skipped_links' array
-        annotations, skipped_links = tabularqual_annotations(links)
+        annotations, skipped_links = tabularqual_annotations(
+            node_annotations(node, self.pss_adapter.nodes, self.pss_adapter.species))
 
         # Optional: Print tracking alerts for your skipped items
         for skipped in skipped_links:
@@ -254,25 +250,19 @@ class TabularQual(IDTracker):
             # reactions in this transition
             reactions = [self.pss_adapter.reactions[reaction_id] for reaction_id in self.rules_rx[species_id]]
 
-            # annotations... use "external_links" (list of <db.:<id>), parce to (db, id)
-            links = []
-            for reaction in reactions:
-                links.extend(reaction.external_links or [])
-                # add reaction_id as link to skm
-                links.append(f"skm:{reaction.reaction_id}")
-            # the same reference is often given for several of the reactions
-            links = list(dict.fromkeys(links))
-            annotations, skipped_links = tabularqual_annotations(links)
+            # the reactions' links (the same reference is often given for several of them), and the reactions in SKM
+            annotations, skipped_links = tabularqual_annotations(transition_annotations(reactions))
 
             # Optional: Print tracking alerts for your skipped items
             for skipped in skipped_links:
                 print(f"TabularQual: warning, skipping or could not parse external link for species {species_id}: {skipped}")
 
             # notes -- generate a note based on how the transition was produced (e.g. if multiple reactions combined...)
+            labels = [reaction_label(reaction) for reaction in reactions]
             if len(reactions) > 1:
-                notes = [f"Transition rule composed from {len(reactions)} reactions: {', '.join(self.rules_rx[species_id])}"]
+                notes = [f"Transition rule composed from {len(reactions)} reactions: {', '.join(labels)}"]
             else:
-                notes = [f"Transition rule generated from reaction: {self.rules_rx[species_id][0]}"]
+                notes = [f"Transition rule generated from reaction: {labels[0]}"]
 
             transition = TabularQualTransition(
                 transition_id=transition_id,
