@@ -62,6 +62,9 @@ def to_cvterm(annotation):
 #-------------------------------------
 
 class SBML(SBMLDocument, IDTracker):
+    ''' The SBML document of the collected reactions (a libSBML SBMLDocument): the model, its species,
+    compartments, reactions and, optionally, the pathway groups. Made by
+    :meth:`~pss_export.pss.pss_adapter.PSSAdapter.create_sbml`. '''
 
     def __init__(self, pss_adapter, kinetic_laws=False, pathway_groups=True):
         '''
@@ -113,7 +116,7 @@ class SBML(SBMLDocument, IDTracker):
         SBML.add_note(model, 'source', 'https://skm.nib.si')
         SBML.add_note(model, 'export date', adapter.export_datetime)
         if adapter.model_fixes_applied is not None:
-            SBML.add_note(model, 'model fixes', MODEL_FIXES_NOTE.format(n=adapter.model_fixes_applied))
+            SBML.add_note(model, 'model fixes', MODEL_FIXES_NOTE.format(n=adapter.model_fixes_applied, marked="marked in the reactions' export_notes"))
 
         if adapter.creators:
             history = libsbml.ModelHistory()

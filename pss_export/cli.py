@@ -14,7 +14,9 @@ from pss_export import PSSAdapter
 # (existing options in click do not handle unlimited number of values)
 # simple solution found here: https://stackoverflow.com/a/48394085
 class ConvertStrToList(click.Option):
+    ''' An option whose value is a comma-separated list (None if not given) '''
     def type_cast_value(self, ctx, value):
+        ''' The list of the comma-separated values, stripped '''
         try:
             if value is None:
                 return None
@@ -45,11 +47,25 @@ def export_common_params(func):
         return func(*args, **kwargs)
     return wrapper
 
+def parse_nodes_to_ignore(ctx, param, value):
+    ''' --nodes-to-ignore, repeated: the node names; not given (or 'default'): the configured list ('default');
+    'none': no nodes '''
+    names = [name.strip() for name in value]
+    if not names or names == ['default']:
+        return 'default'
+    if names == ['none']:
+        return None
+    if {'default', 'none'} & set(names):
+        raise click.BadParameter("'default' and 'none' can't be combined with node names")
+    return names
+
+
 def modelfixing_common_params(func):
     @click.option("--model-fixes-identify", is_flag=True, help="Run the model fixing module to identify model inconsistencies and suggest automatic fixes.")
     @click.option("--model-fixes-apply", is_flag=True, help="If running the model fixing module, also apply all suggested model fixes")
     @click.option("--model-fixes-interactive", is_flag=True, help="If running the model fixing module, enter interactive mode to visualise and optionally apply fixes per node. Overrides `--model-fixes-apply`. ")
-    @click.option("--nodes-to-ignore", default='default', help="Node to leave out of the model (SBML, TabularQual). Default is 'default': the nodes_to_ignore in pss_export_config.yaml.")
+    @click.option("--nodes-to-ignore", multiple=True, callback=parse_nodes_to_ignore, metavar="NODE",
+                  help="A node to leave out of the models (SBML, TabularQual, BoolNet, SBGN); repeat it for several (names can contain commas, e.g. 'AHK2,3,4'). 'none': leave none out. Default: the nodes_to_ignore in pss_export_config.yaml.")
     @functools.wraps(func)
     def wrapper(*args, **kwargs):
         return func(*args, **kwargs)
@@ -83,7 +99,7 @@ def reaction_filter_common_params(func):
 
 @click.group()
 def cli():
-    """Top-level CLI entrypoint."""
+    """Write the PSS exports from the Neo4j database (connection: the --neo4j-* options, or the environment / .env)."""
     pass
 
 @cli.command()
@@ -187,6 +203,29 @@ def to_tabularqual(neo4j_uri, neo4j_user, neo4j_password,
     adapter.create_tabularqual(filename=filename)
 
     click.echo(f"Wrote spreadsheet to {filename}")
+
+
+@cli.command()
+@neo4j_common_params
+@reaction_filter_common_params
+@modelfixing_common_params
+@click.argument("filename", type=click.Path())
+@click.option("--nodes-file", default=None, type=click.Path(), help="Also write a node file (TSV) that labels the species ids.")
+def to_boolnet(neo4j_uri, neo4j_user, neo4j_password,
+               access, species, species_match, reactions,
+               model_fixes_identify, model_fixes_apply, model_fixes_interactive,
+               nodes_to_ignore,
+               filename, nodes_file):
+    """
+    Export the Boolean model in the BoolNet format (the TabularQual model's rules).
+    """
+    adapter = PSSAdapter(neo4j_uri=neo4j_uri, neo4j_user=neo4j_user, neo4j_password=neo4j_password)
+    adapter.collect_reactions(reactions=reactions, access=access, species=species, species_match=species_match, nodes_to_ignore=nodes_to_ignore)
+    if model_fixes_identify:
+        adapter.model_fixes(apply_fixes=model_fixes_apply, interactive=model_fixes_interactive)
+    n = adapter.create_boolnet(filename, nodes_file)
+    click.echo(f"Wrote {n} rules to {filename}" + (f", nodes to {nodes_file}" if nodes_file else ""))
+
 
 @cli.command()
 @neo4j_common_params
@@ -299,12 +338,12 @@ def to_faidare(neo4j_uri, neo4j_user, neo4j_password, access, filename):
 @cli.command()
 def formats():
     """
-    List the export formats.
+    List the export formats: key, title, files and documentation.
     """
     from .formats import FORMATS
     for fmt in FORMATS.values():
         files = ", ".join(f"{f.name} (.{f.extension})" for f in fmt.files)
-        click.echo(f"{fmt.key}: {fmt.title} -- {files}")
+        click.echo(f"{fmt.key}: {fmt.title} -- {files}" + (f" -- {fmt.docs_url}" if fmt.docs_url else ""))
 
 
 if __name__ == "__main__":

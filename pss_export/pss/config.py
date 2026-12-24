@@ -22,10 +22,9 @@ class Config:
 
         Parameters
         ----------
-        filename (str, optional):
+        filename : str, optional
             The path to the YAML file to load settings from.
-
-        **kwargs:
+        **kwargs
             Arbitrary keyword arguments to set as attributes.
             (Overrides attributes in YAML file if provided.)
         """
@@ -37,12 +36,12 @@ class Config:
     def load_settings(self, filename=None, **kwargs):
         """
         Load settings from a YAML file and/or keyword arguments.
+
         Parameters
         ----------
-        filename (str, optional):
+        filename : str, optional
             The path to the YAML file to load settings from.
-            If not provided, defaults to None.
-        **kwargs:
+        **kwargs
             Arbitrary keyword arguments to set as attributes.
             These will override attributes loaded from the YAML file if provided.
         """

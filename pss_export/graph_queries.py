@@ -3,7 +3,7 @@ Live queries on the PSS reaction graph: neighbourhoods, shortest paths and node 
 Neo4j, for interactive tools (the PSS Explorer, a web API). The same graph as the reaction graph export
 (networks.reaction_graph_nodes/edges): entities and reactions, one edge per participant, the reaction's
 participant edges as in Neo4j, but with all the properties the database has (not only the export's
-columns), computed per request instead of from a file.
+columns), computed per request instead of from a file. For example::
 
     from neo4j import GraphDatabase
     from pss_export.graph_queries import GraphQueries
@@ -18,6 +18,7 @@ The caller owns the driver (a web app shares its connection pool); each call is 
 transactions with a timeout.
 
 Graph (as the PSS Explorer has always searched it):
+
 - nodes are entities (id: name) and reactions (id: reaction_id); edges are the six participant
   relationships (SUBSTRATE, TRANSLOCATE_FROM, ACTIVATES, INHIBITS into the reaction; PRODUCT,
   TRANSLOCATE_TO out of it);
@@ -53,7 +54,9 @@ MAX_PATH_QUERY_NODES = 20
 
 
 class GraphQueries:
-    ''' Queries on the reaction graph of one access level. Every method returns a graph:
+    ''' Queries on the reaction graph of one access level.
+
+    Every method returns a graph::
 
         {"nodes": [...], "edges": [...], "query": [ids found], "missing": [ids not found],
          "truncated": bool}

@@ -1,5 +1,5 @@
 '''
-Exports ..... formats ..... of PSS model
+PSSAdapter: collects the PSS reactions from the Neo4j database and writes every export.
 '''
 # library imports
 import copy
@@ -34,12 +34,11 @@ from datetime import datetime
 # Handles all exports, and has paths for endpoints to use
 ################################################################################
 class PSSAdapter():
-    '''Exports for PSS model.s
-    Exports (will) include:
-        - SBML
-        - *SBGN
-        - *DiNAR projection
-        - *JSON (for API)
+    ''' Collects the PSS reactions from the database, and writes the exports.
+
+    The exports: SBML, TabularQual, BoolNet, SBGN-ML, the reaction graph, interaction network and gene network,
+    and FAIDARE (all listed in :data:`pss_export.formats.FORMATS`, and written by :meth:`export`). Collect first,
+    with :meth:`collect_reactions`.
     '''
 
     def __init__(self,
@@ -121,7 +120,7 @@ class PSSAdapter():
             the homologue lists (tair: when ath is among them) are then for these species, and the gene
             network for the one species (not for several). None: no species filter (no gene network).
             Kept as self.species: a tuple of codes, or None.
-        species_match : 'any' or 'all'
+        species_match : {'any', 'all'}
             With several species: 'any' (default), the reactions of any of them (whose functional clusters
             all have genes in one of the species: the reactions of each species together); 'all', the
             reactions of all of them (whose functional clusters all have genes in each species).
@@ -172,15 +171,18 @@ class PSSAdapter():
 
     @property
     def model_reaction_ids(self):
-        ''' The collected reactions the models (SBML, TabularQual) include: not those that the nodes to
-        ignore (pss_export_config.yaml nodes_to_ignore) leave without substrates or products. The networks
-        include all collected reactions. '''
+        ''' The ids of the collected reactions that the models (SBML, TabularQual) include.
+
+        Not those that the nodes to ignore (pss_export_config.yaml nodes_to_ignore) leave without substrates or
+        products. The networks include all collected reactions. '''
         return [r for r in self.reaction_ids if self.reactions[r].in_model]
 
     @property
     def species_description(self):
-        ''' e.g. "Solanum tuberosum (stu)", "Arabidopsis thaliana (ath) or Solanum tuberosum (stu)" (several: the
-        reactions of any of them; "and": of all of them), or "all species" (no species filter) '''
+        ''' The species collected for, in words.
+
+        E.g. "Solanum tuberosum (stu)", "Arabidopsis thaliana (ath) or Solanum tuberosum (stu)" (several: the
+        reactions of any of them; "and": of all of them), or "all species" (no species filter). '''
         codes = species_codes(self.species)
         if codes is None:
             return "all species"
@@ -188,10 +190,14 @@ class PSSAdapter():
         return joiner.join(f"{pss_schema_config.species[code]['name']} ({code})" for code in codes)
 
     def model_fixes(self, interactive=False, apply_fixes=True):
-        ''' Identify model fixes to the collected reactions.
-            1) Fix node 'form' issues by changing input/outputs to active forms.
-            2) Add transport reactions for species in multiple compartments.
-            3) Add activations from the inactive form for active forms that are only switched off.
+        ''' Identify model fixes to the collected reactions, and apply them (apply_fixes), or ask for each
+        (interactive), changing the collected reactions (see :mod:`pss_export.model_fixes.model_fixes`):
+
+        1) Fix node 'form' issues by changing input/outputs to active forms.
+        2) Add transport reactions for species in multiple compartments.
+        3) Add activations from the inactive form for active forms that are only switched off.
+
+        Returns the number of fixes applied; the models note it (model_fixes_applied).
         '''
         try:
             from ..model_fixes import ModelFixer
@@ -201,7 +207,8 @@ class PSSAdapter():
                 "pip install 'pss-export[model-fixing]'") from e
 
         fixes = ModelFixer(self, apply_fixes=apply_fixes, interactive=interactive).identify_model_fixes()
-        if apply_fixes:
+        # interactive: the fixes the user accepted are applied, whatever apply_fixes says
+        if apply_fixes or interactive:
             self.model_fixes_applied = (self.model_fixes_applied or 0) + fixes
         return fixes
 

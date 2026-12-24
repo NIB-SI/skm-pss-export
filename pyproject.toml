@@ -45,18 +45,23 @@ dependencies = [
 model-fixing = [
     "networkx>=2.6",
 ]
-# the interactive model fixing (plots)
+# the interactive model fixing (plots; pygraphviz builds against Graphviz, which must be installed)
 model-fixing-plots = [
     "networkx>=2.6",
     "matplotlib>=3.4",
+    "pygraphviz>=1.10",
 ]
 
 dev = [
     "pytest>=7.0",
 ]
+# building the documentation (docs/)
+docs = ["sphinx", "sphinx-rtd-theme", "sphinx-autoapi", "sphinx-click"]
 
 [project.urls]
 Homepage = "https://github.com/NIB-SI/skm-pss-export"
+Documentation = "https://nib-si.github.io/skm-pss-export"
+Repository = "https://github.com/NIB-SI/skm-pss-export"
 
 [project.scripts]
 pss-export = "pss_export.cli:cli"

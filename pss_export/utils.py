@@ -44,6 +44,7 @@ def write_tsv(filename, columns, rows):
 
 
 # the model-level note of a model "with model fixes" (SBML, TabularQual)
-MODEL_FIXES_NOTE = ("{n} applied by pss-export (translation products in the active form, transport reactions "
-                    "between compartments): this model has reactions and changes that are not in PSS (marked in "
-                    "their notes)")
+# the model note of a model with model fixes; {marked}: where the format marks the reactions added or changed
+MODEL_FIXES_NOTE = ("{n} applied by pss-export (active forms made directly, transport reactions between "
+                    "compartments, activations of active forms that are only switched off): this model has reactions "
+                    "and changes that are not in PSS ({marked})")

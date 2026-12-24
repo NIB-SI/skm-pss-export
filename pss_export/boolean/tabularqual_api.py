@@ -82,7 +82,7 @@ class TabularQual(IDTracker):
 
         notes = [self.pss_adapter.model_description, f"Species: {self.pss_adapter.species_description}"]
         if self.pss_adapter.model_fixes_applied is not None:
-            notes.append("Model fixes: " + MODEL_FIXES_NOTE.format(n=self.pss_adapter.model_fixes_applied))
+            notes.append("Model fixes: " + MODEL_FIXES_NOTE.format(n=self.pss_adapter.model_fixes_applied, marked="the added reactions are named in the transitions' notes"))
         versions = [self.pss_adapter.model_version or "1.0.0"]
 
         source_urls = ["https://skm.nib.si"]

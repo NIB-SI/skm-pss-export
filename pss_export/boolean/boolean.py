@@ -1,14 +1,25 @@
 # class to generate the boolean rule based in the reaction type
 # class BooleanRules:
-''' Functions to create Boolean rules from PSS reaction types
-All functions take four arguments:
-s : set of substrate species ids (strings)
-p : set of product species ids (strings)
-m : set of modifier species ids (strings)
-processes : set of the reaction's process species ids (strings)
-Each function returns a dict of the species the reaction sets (target ids) and their rule:
-{target_species_id (string): boolean_rule (string)}, empty without a rule (no inputs).
-The species in a rule are sorted, so that the same reactions always give the same rule.
+'''
+The Boolean rules of the TabularQual and BoolNet models, made from the PSS reactions.
+
+A species that reactions change has one rule: (any activation) and (no inhibition). A species
+without activations keeps its own value until it is inhibited. Binding partners are not consumed
+(as in CaSQ); a binding inhibition switches each partner off by the others. A process is no input of
+its own rule. The species in a rule are sorted, so that the same reactions always give the same
+rule (see tests/test_boolean_rules.py).
+
+A function per reaction type gives the rules of one reaction. They all take four arguments, sets
+of species ids:
+
+- ``s``: the substrates
+- ``p``: the products
+- ``m``: the modifiers
+- ``processes``: the reaction's process species
+
+and return a dict of the species the reaction sets and their rule,
+``{target species id: Boolean rule}``, empty without a rule (no inputs).
+:func:`~pss_export.boolean.boolean.rule_composer` combines the rules of the reactions that set a species.
 '''
 
 def rule_composer(species_id, activation_rules, inhibition_rules):

@@ -80,7 +80,7 @@ class PSSCollector:
             return [nodes_to_ignore.strip()]
         elif not isinstance(nodes_to_ignore, list):
             raise ValueError(
-                "nodes_to_ignore must be a list or a comma-separated string.")
+                "nodes_to_ignore must be 'default', None, a node name or a list of node names.")
         else:
             # assume a list of nodes
             return [n.strip() for n in nodes_to_ignore]
