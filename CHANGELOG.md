@@ -2,9 +2,16 @@
 
 Versions are tagged `v<version>` (e.g. `v0.2.0`); the SKM web app pins a tag.
 
-## Unreleased
+## 0.5.0 (2026-12-24)
 
-Documentation site, `to-boolnet`, `ExportFormat.docs`; the BoolNet file has the model notes.
+Documentation site, annotations (qualifiers by kind of id and context, taxa, default model id and name), `to-boolnet`,
+`ExportFormat.docs`. The models' content (species, reactions, rules) and the networks and FAIDARE files are as in
+0.4.0; the models' annotations, notes and default id change.
+
+Requirements: Python 3.11+ (as TabularQual has always needed) and TabularQual 0.1.7+, which needs sbmlutils 0.10+ and
+no longer installs streamlit, pandas, libroadrunner and the like (#9).
+
+Documentation:
 
 - Documentation on GitHub Pages, https://nib-si.github.io/skm-pss-export (Sphinx, built from `docs/source/` by
   `.github/workflows/deploy-docs.yml`): installation, Python and CLI usage, a page per format with its rules and known
@@ -34,7 +41,7 @@ Documentation site, `to-boolnet`, `ExportFormat.docs`; the BoolNet file has the 
 - `pss_export.pss` is a regular package (an `__init__.py`); docstrings fixed where they didn't render (reST lists
   and literal blocks, NumPy parameters, property summaries), and the package docstrings added.
 
-Annotations (the exported models' annotations change; no API changes):
+Annotations (the exported models' annotations change):
 
 - All qualifiers are biological (`bqbiol`): papers are `isDescribedBy` (was `bqmodel:isDescribedBy` in SBML and SBGN).
 - Qualifiers per kind of id: KEGG maps and BioCyc/AraCyc pathways are `isPartOf` (the other ids of these databases
