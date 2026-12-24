@@ -87,8 +87,14 @@ out, and so is a reaction left without substrates or products
 interaction network, gene network) keep every collected reaction and participant. Otherwise the
 ignored nodes are as if they weren't there: they don't select a reaction for a pathway, or leave it
 out of a species (also as components of complexes). ``collect_reactions(nodes_to_ignore=...)``
-takes another list, or ``None`` for none (CLI: ``--nodes-to-ignore`` of ``to-sbml`` /
-``to-tabularqual``).
+takes another list, or ``None`` for none. On the command line (the model commands ``to-sbml``,
+``to-tabularqual``, ``to-boolnet``, ``to-sbgn``), repeat ``--nodes-to-ignore`` for each node (names
+can contain commas), or give ``--nodes-to-ignore none``:
+
+.. code-block:: bash
+
+   pss-export to-sbml model.xml --nodes-to-ignore "AHK2,3,4" --nodes-to-ignore ABA
+   pss-export to-sbml model.xml --nodes-to-ignore none
 
 
 Model fixes

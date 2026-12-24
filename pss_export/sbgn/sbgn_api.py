@@ -507,7 +507,7 @@ class SBGN(IDTracker):
             ('name', adapter.model_name), ('description', adapter.model_description),
             ('version', adapter.model_version), ('access', adapter.access), ('species', adapter.species_description),
             ('source', 'https://skm.nib.si'), ('export date', adapter.export_datetime),
-            ('model fixes', MODEL_FIXES_NOTE.format(n=adapter.model_fixes_applied)
+            ('model fixes', MODEL_FIXES_NOTE.format(n=adapter.model_fixes_applied, marked="marked in the reactions' export notes")
                             if adapter.model_fixes_applied is not None else None)])
         if self.newt:
             self.render_extension(map_element)

@@ -53,7 +53,7 @@ def _plt():
         import matplotlib.pyplot as plt
         import pygraphviz  # noqa: F401
     except ImportError as e:
-        raise ImportError(f"The interactive model fixing needs matplotlib and pygraphviz ({e.name} is missing): "
+        raise ImportError(f"The interactive model fixing needs matplotlib and pygraphviz ({e.name or e}): "
                           "pip install 'pss-export[model-fixing-plots]' (pygraphviz needs Graphviz)") from e
     return plt
 

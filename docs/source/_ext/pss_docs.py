@@ -24,10 +24,13 @@ from sphinx.util.docutils import SphinxDirective
 
 from pss_docs_text import format_lines
 
-def attribute(path):
-    ''' The object at module.NAME '''
-    module, name = path.rsplit('.', 1)
-    return getattr(importlib.import_module(module), name)
+def attribute(path, env=None):
+    ''' The object at module.NAME (and, with env, the module's file as a dependency of the page) '''
+    module_name, name = path.rsplit('.', 1)
+    module = importlib.import_module(module_name)
+    if env is not None:
+        env.note_dependency(module.__file__)
+    return getattr(module, name)
 
 
 class Lines(SphinxDirective):
@@ -53,14 +56,16 @@ class ColumnsDirective(Lines):
     required_arguments = 1
 
     def lines(self):
-        columns = attribute(self.arguments[0])
+        columns = attribute(self.arguments[0], self.env)
         return [', '.join(f'``{c}``' for c in columns), '']
 
 
 class InteractionRulesDirective(Lines):
 
     def lines(self):
+        from pss_export.pss import config
         from pss_export.pss.config import pss_export_config
+        self.env.note_dependency(os.path.join(os.path.dirname(config.__file__), 'pss_export_config.yaml'))
         influences = pss_export_config.influences
         lines = ['.. list-table::', '   :header-rows: 1', '',
                  '   * - Reaction type', '     - Effect', '     - From', '     - To', '     - Interaction',
@@ -97,7 +102,7 @@ class DocstringDirective(Lines):
 def columns_role(name, rawtext, text, lineno, inliner, options=None, content=None):
     ''' :pss-columns:`module.NAME`: the column names, inline '''
     result = []
-    for i, column in enumerate(attribute(text)):
+    for i, column in enumerate(attribute(text, inliner.document.settings.env)):
         if i:
             result.append(nodes.Text(', '))
         result.append(nodes.literal(column, column))

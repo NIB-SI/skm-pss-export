@@ -47,11 +47,25 @@ def export_common_params(func):
         return func(*args, **kwargs)
     return wrapper
 
+def parse_nodes_to_ignore(ctx, param, value):
+    ''' --nodes-to-ignore, repeated: the node names; not given (or 'default'): the configured list ('default');
+    'none': no nodes '''
+    names = [name.strip() for name in value]
+    if not names or names == ['default']:
+        return 'default'
+    if names == ['none']:
+        return None
+    if {'default', 'none'} & set(names):
+        raise click.BadParameter("'default' and 'none' can't be combined with node names")
+    return names
+
+
 def modelfixing_common_params(func):
     @click.option("--model-fixes-identify", is_flag=True, help="Run the model fixing module to identify model inconsistencies and suggest automatic fixes.")
     @click.option("--model-fixes-apply", is_flag=True, help="If running the model fixing module, also apply all suggested model fixes")
     @click.option("--model-fixes-interactive", is_flag=True, help="If running the model fixing module, enter interactive mode to visualise and optionally apply fixes per node. Overrides `--model-fixes-apply`. ")
-    @click.option("--nodes-to-ignore", default='default', help="Nodes to leave out of the models (SBML, TabularQual, BoolNet, SBGN). Default is 'default': the nodes_to_ignore in pss_export_config.yaml.")
+    @click.option("--nodes-to-ignore", multiple=True, callback=parse_nodes_to_ignore, metavar="NODE",
+                  help="A node to leave out of the models (SBML, TabularQual, BoolNet, SBGN); repeat it for several (names can contain commas, e.g. 'AHK2,3,4'). 'none': leave none out. Default: the nodes_to_ignore in pss_export_config.yaml.")
     @functools.wraps(func)
     def wrapper(*args, **kwargs):
         return func(*args, **kwargs)

@@ -31,9 +31,7 @@ sys.path.insert(0, os.path.join(DOCS_DIRECTORY, '_ext'))
 extensions = [
     'autoapi.extension',
     'sphinx.ext.napoleon',
-    'sphinx.ext.autosummary',
     'sphinx_rtd_theme',
-    'sphinx.ext.todo',
     'sphinx.ext.intersphinx',
     'sphinx.ext.extlinks',
     'sphinx_click',

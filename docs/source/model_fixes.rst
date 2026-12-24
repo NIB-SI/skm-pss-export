@@ -32,7 +32,8 @@ collected reactions, and the collected reactions stay as they are:
    adapter.export("sbml", filename="model.xml")                                    # exactly PSS
    adapter.export("sbml", filename="model-with-model-fixes.xml", model_fixes=True)  # connected
 
-The fixed models say so in their model notes, and the changed or added reactions say so in theirs.
+The fixed models say so in their model notes (BoolNet: in the comments at the top), and the changed
+or added reactions say so in theirs (BoolNet: the added reactions are named in the rules' comments).
 
 On the command line (the model commands, see :doc:`cli`), ``--model-fixes-identify`` lists the
 fixes, and with ``--model-fixes-apply`` they are applied before the model is written:

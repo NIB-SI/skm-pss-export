@@ -190,10 +190,14 @@ class PSSAdapter():
         return joiner.join(f"{pss_schema_config.species[code]['name']} ({code})" for code in codes)
 
     def model_fixes(self, interactive=False, apply_fixes=True):
-        ''' Identify model fixes to the collected reactions.
-            1) Fix node 'form' issues by changing input/outputs to active forms.
-            2) Add transport reactions for species in multiple compartments.
-            3) Add activations from the inactive form for active forms that are only switched off.
+        ''' Identify model fixes to the collected reactions, and apply them (apply_fixes), or ask for each
+        (interactive), changing the collected reactions (see :mod:`pss_export.model_fixes.model_fixes`):
+
+        1) Fix node 'form' issues by changing input/outputs to active forms.
+        2) Add transport reactions for species in multiple compartments.
+        3) Add activations from the inactive form for active forms that are only switched off.
+
+        Returns the number of fixes applied; the models note it (model_fixes_applied).
         '''
         try:
             from ..model_fixes import ModelFixer
@@ -203,7 +207,8 @@ class PSSAdapter():
                 "pip install 'pss-export[model-fixing]'") from e
 
         fixes = ModelFixer(self, apply_fixes=apply_fixes, interactive=interactive).identify_model_fixes()
-        if apply_fixes:
+        # interactive: the fixes the user accepted are applied, whatever apply_fixes says
+        if apply_fixes or interactive:
             self.model_fixes_applied = (self.model_fixes_applied or 0) + fixes
         return fixes
 

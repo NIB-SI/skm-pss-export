@@ -5,8 +5,9 @@ BoolNet
 .. pss-format:: boolnet
 
 It is made with the same machinery as the TabularQual export
-(:meth:`~pss_export.pss.pss_adapter.PSSAdapter.boolean_model`), with the reactions of each rule as
-a comment above it. Inputs are written as ``s_x, s_x``, so every variable is defined. Node file
+(:meth:`~pss_export.pss.pss_adapter.PSSAdapter.boolean_model`). Comments after the header give the
+model's notes (description, version, access, species, source, export date, model fixes), and the
+reactions of each rule are a comment above it. Inputs are written as ``s_x, s_x``, so every variable is defined. Node file
 columns: :pss-columns:`pss_export.boolean.boolnet_api.NODE_COLUMNS`.
 
 

@@ -31,7 +31,10 @@ Documentation
 =============
 
 This documentation is built with Sphinx from ``docs/source/`` (the API reference from the
-docstrings, with sphinx-autoapi), and published to GitHub Pages on every change to ``main``:
+docstrings, with sphinx-autoapi). The workflow ``.github/workflows/deploy-docs.yml`` builds it (with
+``-W``: warnings are errors) and runs the tests that need no database for every pull request that
+changes the docs, the package, the tests, the README or ``pyproject.toml``, and publishes it to GitHub
+Pages when such a change is merged into ``main``. To build it locally:
 
 .. code-block:: bash
 

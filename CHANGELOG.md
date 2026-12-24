@@ -4,7 +4,7 @@ Versions are tagged `v<version>` (e.g. `v0.2.0`); the SKM web app pins a tag.
 
 ## Unreleased
 
-Documentation site, `to-boolnet`, `ExportFormat.docs` (the exported files are unchanged).
+Documentation site, `to-boolnet`, `ExportFormat.docs`; the BoolNet file has the model notes.
 
 - Documentation on GitHub Pages, https://nib-si.github.io/skm-pss-export (Sphinx, built from `docs/source/` by
   `.github/workflows/deploy-docs.yml`): installation, Python and CLI usage, a page per format with its rules and known
@@ -22,6 +22,13 @@ Documentation site, `to-boolnet`, `ExportFormat.docs` (the exported files are un
 - The interaction network's description links to its edges per reaction type in the docs.
 - `ExportFormat.docs`: each format's documentation, relative to `pss_export.formats.DOCS_URL` (`docs_url`: the full
   URL), e.g. for a docs link on the web app's downloads page; `pss-export formats` shows it.
+- BoolNet: the model's notes (description, version, access, species, source, export date, model fixes) as comments
+  after the header, as the other models have them in their notes.
+- Fixes applied interactively (`--model-fixes-interactive` without `--model-fixes-apply`) are now noted in the model
+  (they were applied, but not noted); the model fixes note names all three kinds of fixes, and says where each format
+  marks the reactions added or changed.
+- CLI: `--nodes-to-ignore` can be repeated, one node each (node names can contain commas), and `--nodes-to-ignore none`
+  leaves none out; before, it took a single node name.
 - `pss-export to-boolnet`: the BoolNet model from the command line (`--nodes-file` for the node file), with the
   same collection, nodes to ignore and model fixes options as the other model commands.
 - `pss_export.pss` is a regular package (an `__init__.py`); docstrings fixed where they didn't render (reST lists
