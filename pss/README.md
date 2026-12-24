@@ -6,6 +6,7 @@ public and restricted data).
 
 - Public data, *Arabidopsis thaliana* (`ath`); every format of `pss_export.formats` except FAIDARE.
 - `<format>/<file>.<ext>`; the models (SBML, TabularQual, BoolNet, SBGN) also as `<file>-with-model-fixes.<ext>`.
+- What each format's files hold, their rules and known limitations: the documentation, https://nib-si.github.io/skm-pss-export (one page per format).
 - `version.txt`: the date of the PSS dump, the pss-export version that made them, and the export date.
 - The files keep their names and are overwritten at each update; older versions are in the git history.
 
