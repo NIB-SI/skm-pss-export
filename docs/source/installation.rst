@@ -2,6 +2,8 @@
 Installation
 ============
 
+pss-export needs Python 3.11 or later.
+
 Install from GitHub
 ===================
 

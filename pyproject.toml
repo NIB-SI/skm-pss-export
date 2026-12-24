@@ -4,10 +4,10 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pss-export"
-version = "0.4.0"
+version = "0.5.0"
 description = "Export models from the Plant Stress Signalling (PSS) Neo4j knowledge graph to various file formats."
 readme = "README.md"
-requires-python = ">=3.8"
+requires-python = ">=3.11"
 license = {text = "MIT"}
 authors = [
     {name = "Carissa Bleker", email = "carissa.bleker@nib.si"}
@@ -34,7 +34,7 @@ classifiers = [
 dependencies = [
     "neo4j>=5.28",
     "python-libsbml>=5.19.0",
-    "tabularqual>=0.1.0",
+    "tabularqual>=0.1.7",  # sbmlutils 0.10+, without streamlit, pandas, libroadrunner, ... (#9)
     "pyyaml>=5.4",
     "click>=8.0",
     "python-dotenv>=0.19.0",
