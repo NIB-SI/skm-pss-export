@@ -1,3 +1,4 @@
 pss/** linguist-generated=true
 pss/README.md -linguist-generated
 pss/LICENSE -linguist-generated
+docs/projections/** linguist-generated=true
