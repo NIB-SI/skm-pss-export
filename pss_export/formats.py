@@ -21,9 +21,12 @@ network). The models (model_fixes=True) also come "with model fixes":
 '''
 
 from dataclasses import dataclass
-from typing import Tuple
+from typing import Optional, Tuple
 
 ACCESS_LEVELS = ('public', 'restricted')
+
+# the documentation site: ExportFormat.docs is relative to it
+DOCS_URL = 'https://nib-si.github.io/skm-pss-export/'
 
 
 @dataclass(frozen=True)
@@ -46,6 +49,12 @@ class ExportFormat:
     access: Tuple[str, ...] = ACCESS_LEVELS   # access levels it can be made for
     filterable: bool = True               # can be limited to reactions / pathways
     model_fixes: bool = False             # also has a "with model fixes" variant (export(..., model_fixes=True))
+    docs: Optional[str] = None            # its documentation, relative to DOCS_URL, e.g. "formats/sbml.html"
+
+    @property
+    def docs_url(self):
+        ''' The URL of the format's documentation, or None '''
+        return DOCS_URL + self.docs if self.docs else None
 
 
 TSV = 'text/tab-separated-values'
@@ -66,6 +75,7 @@ FORMATS = {f.key: f for f in [
         method='create_sbml',
         files=(FormatFile('filename', 'model', 'xml', 'application/sbml+xml'),),
         model_fixes=True,
+        docs='formats/sbml.html',
     ),
 
     ExportFormat(
@@ -79,6 +89,7 @@ FORMATS = {f.key: f for f in [
         files=(FormatFile('filename', 'model', 'xlsx',
                           'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'),),
         model_fixes=True,
+        docs='formats/tabularqual.html',
     ),
 
     ExportFormat(
@@ -91,6 +102,7 @@ FORMATS = {f.key: f for f in [
         method='create_sbgn',
         files=(FormatFile('filename', 'map', 'sbgn', 'application/xml', 'SBGN-ML'),),
         model_fixes=True,
+        docs='formats/sbgn.html',
     ),
 
     ExportFormat(
@@ -101,6 +113,7 @@ FORMATS = {f.key: f for f in [
         method='create_sbgn_newt',
         files=(FormatFile('filename', 'map', 'sbgn', 'application/xml', 'SBGN-ML for Newt'),),
         model_fixes=True,
+        docs='formats/sbgn.html#for-newt',
     ),
 
     ExportFormat(
@@ -114,6 +127,7 @@ FORMATS = {f.key: f for f in [
         files=(FormatFile('filename', 'model', 'bnet', 'text/plain'),
                FormatFile('nodes_file', 'nodes', 'tsv', TSV, 'the species ids and their PSS nodes')),
         model_fixes=True,
+        docs='formats/boolnet.html',
     ),
 
     ExportFormat(
@@ -125,6 +139,7 @@ FORMATS = {f.key: f for f in [
         method='create_reaction_graph',
         files=(FormatFile('edges_file', 'edges', 'tsv', TSV, 'one edge per reaction participant'),
                FormatFile('nodes_file', 'nodes', 'tsv', TSV, 'entities and reactions')),
+        docs='formats/networks.html#reaction-graph',
     ),
 
     ExportFormat(
@@ -135,6 +150,7 @@ FORMATS = {f.key: f for f in [
                      'the PSS Explorer.'),
         method='create_reaction_graph_json',
         files=(FormatFile('filename', 'graph', 'json', 'application/json', 'nodes and edges'),),
+        docs='formats/networks.html#reaction-graph-json',
     ),
 
     ExportFormat(
@@ -142,11 +158,13 @@ FORMATS = {f.key: f for f in [
         title='Interaction network',
         description=('Entities as nodes, and their influences on each other through the reactions as edges (an SBGN '
                      'Activity Flow view): `positive-influence`, `negative-influence` or `unknown-influence`, with '
-                     'the reaction and its SBO terms. The edges each reaction type gives are documented with '
-                     '[pss-export](https://github.com/NIB-SI/skm-pss-export). ' + EXTENDED_SIF),
+                     'the reaction and its SBO terms. The [edges each reaction type gives]'
+                     f'({DOCS_URL}formats/networks.html#interaction-rules) are '
+                     'documented with pss-export. ' + EXTENDED_SIF),
         method='create_interaction_network',
         files=(FormatFile('edges_file', 'edges', 'tsv', TSV, 'entity -> entity influences'),
                FormatFile('nodes_file', 'nodes', 'tsv', TSV, 'entities')),
+        docs='formats/networks.html#interaction-network',
     ),
 
     ExportFormat(
@@ -159,6 +177,7 @@ FORMATS = {f.key: f for f in [
         method='create_gene_network',
         files=(FormatFile('edges_file', 'edges', 'tsv', TSV, 'gene -> gene (and other node) influences'),
                FormatFile('nodes_file', 'nodes', 'tsv', TSV, 'genes and other nodes')),
+        docs='formats/networks.html#gene-network',
     ),
 
     ExportFormat(
@@ -170,6 +189,7 @@ FORMATS = {f.key: f for f in [
         method='create_faidare',
         files=(FormatFile('filename', 'entries', 'json', 'application/json'),),
         filterable=False,
+        docs='formats/faidare.html',
     ),
 ]}
 

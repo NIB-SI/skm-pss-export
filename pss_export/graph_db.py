@@ -22,15 +22,17 @@ ENV_VARIABLES = {
 def resolve_connection_settings(uri=None, user=None, pwd=None):
     '''
     Resolve the database connection settings. For each setting, use (in order):
-        1. the argument, if not None
-        2. the environment variable (MY_NEO4J_URI, MY_NEO4J_USER, MY_NEO4J_PASSWORD)
-        3. the same variable in a .env file in the current folder
+
+    1. the argument, if not None
+    2. the environment variable (MY_NEO4J_URI, MY_NEO4J_USER, MY_NEO4J_PASSWORD)
+    3. the same variable in a .env file in the current folder
 
     Empty strings are valid values (e.g. a database without authentication).
 
     Returns
     -------
-    dict with keys 'uri', 'user', 'pwd'
+    dict
+        The settings, with the keys 'uri', 'user' and 'pwd'.
     '''
     settings = {'uri': uri, 'user': user, 'pwd': pwd}
 

@@ -2,6 +2,31 @@
 
 Versions are tagged `v<version>` (e.g. `v0.2.0`); the SKM web app pins a tag.
 
+## Unreleased
+
+Documentation site, `to-boolnet`, `ExportFormat.docs` (the exported files are unchanged).
+
+- Documentation on GitHub Pages, https://nib-si.github.io/skm-pss-export (Sphinx, built from `docs/source/` by
+  `.github/workflows/deploy-docs.yml`): installation, Python and CLI usage, a page per format with its rules and known
+  limitations, the API reference, and the projection document (`docs/projections/`, copied as it is). The README is
+  now a short introduction; the `docs` extra installs what the build needs.
+- Parts of the docs are written from the code, so they stay in step with it: each format's summary from the
+  registry (`FORMATS`), the CLI reference from the click commands (sphinx-click), the network files' columns, the
+  interaction network's edges per reaction type (`interaction_rules`), the Boolean rules and the model fixes from
+  their modules' docstrings. `tests/test_docs.py` checks the commands, options, methods and formats the docs name,
+  and that the registry's Markdown is links and inline code only (as the web app's downloads page renders it).
+- A model fixes page: what they fix (from the `model_fixes` docstring, which now also covers the complex forms and
+  the order of the transport fixes), the "with model fixes" variant, and the interactive mode; the model formats'
+  "known limitations" point to it.
+- The `model-fixing-plots` extra also installs pygraphviz (the interactive plots are laid out with it).
+- The interaction network's description links to its edges per reaction type in the docs.
+- `ExportFormat.docs`: each format's documentation, relative to `pss_export.formats.DOCS_URL` (`docs_url`: the full
+  URL), e.g. for a docs link on the web app's downloads page; `pss-export formats` shows it.
+- `pss-export to-boolnet`: the BoolNet model from the command line (`--nodes-file` for the node file), with the
+  same collection, nodes to ignore and model fixes options as the other model commands.
+- `pss_export.pss` is a regular package (an `__init__.py`); docstrings fixed where they didn't render (reST lists
+  and literal blocks, NumPy parameters, property summaries), and the package docstrings added.
+
 ## 0.4.0 (2026-11-30)
 
 Live graph queries (no breaking changes).

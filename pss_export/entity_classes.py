@@ -102,8 +102,9 @@ class Reaction:
 
     @property
     def reaction_type_sbo(self):
-        """ SBO term for the reaction (int), or None if not configured: by subtype, i.e. its
-        type and participants (the result, e.g. activation), not its mechanism. """
+        """ The reaction's SBO term (int), or None if not configured.
+
+        By subtype, i.e. its type and participants (the result, e.g. activation), not its mechanism. """
         return self._subtype_SBO_term('reaction_type_SBO')
 
     @property
@@ -248,9 +249,11 @@ class Node:
 
     @property
     def is_gene_cluster(self):
-        ''' A functional cluster of genes (homologues). Abstract clusters (PlantAbstract) have no genes: like
-        metabolites, they are in a species when their reactions are (their species property is not kept up to
-        date), and they stay named nodes in the gene network. '''
+        ''' Whether the node is a functional cluster of genes (homologues).
+
+        Abstract clusters (PlantAbstract) have no genes: like metabolites, they are in a species when their
+        reactions are (their species property is not kept up to date), and they stay named nodes in the gene
+        network. '''
         return self.is_functional_cluster and 'PlantAbstract' not in self.labels
 
     @property

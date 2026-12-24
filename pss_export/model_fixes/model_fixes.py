@@ -1,34 +1,38 @@
 '''
-The models auto-generated from PSS have two major issues that leave parts of it disconnected. This occurs in the SBML, SBGN, and BoolNet models.
+Model fixes: export-time changes that connect the parts of the models that PSS leaves disconnected.
 
-The issues are:
-1) Genes and gene products occur in multiple forms, e.g.
-      - "protein" form (e.g. unphosphorylated) as output from a translation reaction
-      - "protein_active" form (e.g. phosphorylated) acting as a modifier in a downstream reaction.
-   However, some are missing conversion reactions to connect the different forms
-   (e.g. a protein activation reaction).
-2) A number of nodes occur in multiple compartments as different species,
-   but are missing transport reactions to connect them.
-3) Some active forms are only switched off (deactivated, degraded, bound) and never activated, while their inactive
-   form is in the model. In the Boolean models they keep their initial value until switched off, and are never
-   switched on again.
+The models made from PSS (SBML, TabularQual, BoolNet, SBGN) have three issues that leave parts of them disconnected:
 
+1) A protein or complex occurs in an inactive and an active form (e.g. ``protein`` made by a translation,
+   ``protein_active`` as a modifier downstream), with no reaction between them (e.g. a protein activation).
+2) A node occurs in several compartments, as different species, with no transport between them.
+3) An active form is only switched off (deactivated, degraded, bound) and never activated, while its inactive form is
+   in the model. In the Boolean models it keeps its initial value until it is switched off, and is never switched on
+   again.
 
-The following solutions are implemented:
-1) We assume the unmodified protein form is the active form (i.e. no protein activation is required for the protein to be in the "active" form). To connect the model, we therefore change the output of translation reactions from "protein" to "protein_active", thus directly connecting them to downstream reactions where they act as the modifier. This is done by:
-    a) Identify all nodes that occur as both "protein" and "protein_active" forms, and are not connected.
-    b) For each of these nodes, identify all translation reactions that produce the "protein" form.
-    c) Change the output of these translation reactions to the "protein_active" form.
+The fixes, in this order:
 
-2) For each species that occurs in multiple compartments, add transport reactions, from where the node is produced to where it is consumed. This is done by:
-    a) Identify all nodes that occur in multiple compartments as different species, and are not connected.
-    b) For each of these nodes, identify all compartments where it is produced (output from a reaction) and where it is consumed (input to a reaction).
-    c) For each pair of compartments (from production to consumption), add a transport reaction if it does not already exist.
+1) **Forms.** The unmodified form is taken to be the active one (no activation needed). For a node whose inactive
+   and active forms are not connected (in two separate parts; with more, no fix is suggested):
 
-3) For each active form (protein_active, complex_active) that is the target of an inhibition but the product of no
-   activation, and whose inactive form (same compartment) is in the model, add an activation from the inactive form
-   (protein activation, no modifier). Its Boolean rule is then: inactive form and none of the inhibitions.
+   a) the translation/transcription reactions that make the protein make ``protein_active`` instead;
+   b) else, the binding/oligomerisation reactions that use the protein use ``protein_active`` instead;
+   c) for a complex, the binding/oligomerisation reactions that make it make ``complex_active`` instead.
 
+   Repeated until nothing is left to fix (at most five rounds).
+2) **Compartments.** For each form of a node whose compartments are not connected (not for genes: they are not
+   transported), transport reactions are added:
+
+   a) to a compartment where it is used (substrate or modifier) but not made, from the one where it is made;
+   b) from a compartment where it is made but not used, to where it is used;
+   c) else, for proteins, from the endoplasmic reticulum to the cytoplasm;
+   d) as a last resort, from the cytoplasm to where it is used.
+
+   Repeated until nothing is left to fix (at most five rounds).
+3) **Activations.** For each active form (``protein_active``, ``complex_active``) that is the target of an inhibition
+   but the product of no activation, and whose inactive form (same compartment) is in the model, an activation from
+   the inactive form is added (a protein activation, no modifier). Its Boolean rule is then: the inactive form and
+   none of the inhibitions.
 '''
 
 from collections import defaultdict
@@ -43,12 +47,14 @@ from .graph import Graph, GraphVisualizer
 
 
 def _plt():
-    ''' matplotlib, only for the interactive mode (the model-fixing-plots extra) '''
+    ''' matplotlib, only for the interactive mode (the model-fixing-plots extra; the plots are laid out with
+    pygraphviz, checked here too, so that a missing one fails before the first question) '''
     try:
         import matplotlib.pyplot as plt
+        import pygraphviz  # noqa: F401
     except ImportError as e:
-        raise ImportError("The interactive model fixing needs matplotlib: "
-                          "pip install 'pss-export[model-fixing-plots]'") from e
+        raise ImportError(f"The interactive model fixing needs matplotlib and pygraphviz ({e.name} is missing): "
+                          "pip install 'pss-export[model-fixing-plots]' (pygraphviz needs Graphviz)") from e
     return plt
 
 console = Console()

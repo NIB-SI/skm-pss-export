@@ -1,5 +1,5 @@
 '''
-Exports ..... formats ..... of PSS model
+PSSAdapter: collects the PSS reactions from the Neo4j database and writes every export.
 '''
 # library imports
 import copy
@@ -34,12 +34,11 @@ from datetime import datetime
 # Handles all exports, and has paths for endpoints to use
 ################################################################################
 class PSSAdapter():
-    '''Exports for PSS model.s
-    Exports (will) include:
-        - SBML
-        - *SBGN
-        - *DiNAR projection
-        - *JSON (for API)
+    ''' Collects the PSS reactions from the database, and writes the exports.
+
+    The exports: SBML, TabularQual, BoolNet, SBGN-ML, the reaction graph, interaction network and gene network,
+    and FAIDARE (all listed in :data:`pss_export.formats.FORMATS`, and written by :meth:`export`). Collect first,
+    with :meth:`collect_reactions`.
     '''
 
     def __init__(self,
@@ -121,7 +120,7 @@ class PSSAdapter():
             the homologue lists (tair: when ath is among them) are then for these species, and the gene
             network for the one species (not for several). None: no species filter (no gene network).
             Kept as self.species: a tuple of codes, or None.
-        species_match : 'any' or 'all'
+        species_match : {'any', 'all'}
             With several species: 'any' (default), the reactions of any of them (whose functional clusters
             all have genes in one of the species: the reactions of each species together); 'all', the
             reactions of all of them (whose functional clusters all have genes in each species).
@@ -172,15 +171,18 @@ class PSSAdapter():
 
     @property
     def model_reaction_ids(self):
-        ''' The collected reactions the models (SBML, TabularQual) include: not those that the nodes to
-        ignore (pss_export_config.yaml nodes_to_ignore) leave without substrates or products. The networks
-        include all collected reactions. '''
+        ''' The ids of the collected reactions that the models (SBML, TabularQual) include.
+
+        Not those that the nodes to ignore (pss_export_config.yaml nodes_to_ignore) leave without substrates or
+        products. The networks include all collected reactions. '''
         return [r for r in self.reaction_ids if self.reactions[r].in_model]
 
     @property
     def species_description(self):
-        ''' e.g. "Solanum tuberosum (stu)", "Arabidopsis thaliana (ath) or Solanum tuberosum (stu)" (several: the
-        reactions of any of them; "and": of all of them), or "all species" (no species filter) '''
+        ''' The species collected for, in words.
+
+        E.g. "Solanum tuberosum (stu)", "Arabidopsis thaliana (ath) or Solanum tuberosum (stu)" (several: the
+        reactions of any of them; "and": of all of them), or "all species" (no species filter). '''
         codes = species_codes(self.species)
         if codes is None:
             return "all species"

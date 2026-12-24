@@ -1,0 +1,24 @@
+/* The SKM logo is green and blue: show it on a white panel in the green sidebar header */
+.wy-side-nav-search .wy-dropdown > a img.logo,
+.wy-side-nav-search > a img.logo {
+    background: #ffffff;
+    border-radius: 8px;
+    padding: 8px 12px;
+    max-width: 70%;
+}
+
+/* sphinx-rtd-theme doesn't wrap table cells; wrap long text instead of scrolling sideways */
+.wy-table-responsive table td,
+.wy-table-responsive table th {
+    white-space: normal;
+}
+
+/* cross-references to the API are code-formatted; colour them as links */
+.rst-content a code.xref,
+.rst-content a code.literal {
+    color: #2980b9;
+}
+.rst-content a:hover code.xref,
+.rst-content a:hover code.literal {
+    color: #3091d1;
+}

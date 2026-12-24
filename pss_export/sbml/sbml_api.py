@@ -62,6 +62,9 @@ def to_cvterm(annotation):
 #-------------------------------------
 
 class SBML(SBMLDocument, IDTracker):
+    ''' The SBML document of the collected reactions (a libSBML SBMLDocument): the model, its species,
+    compartments, reactions and, optionally, the pathway groups. Made by
+    :meth:`~pss_export.pss.pss_adapter.PSSAdapter.create_sbml`. '''
 
     def __init__(self, pss_adapter, kinetic_laws=False, pathway_groups=True):
         '''
