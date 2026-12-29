@@ -3,6 +3,7 @@ Use https://github.com/sys-bio/TabularQual to export table
 
 '''
 
+import logging
 from collections import defaultdict
 from importlib import resources
 from typing import Dict, Any, Tuple, List, Set, Protocol, Optional
@@ -17,10 +18,20 @@ from tabularqual.types import Person as TabularQualPerson
 from tabularqual.spreadsheet_writer import write_spreadsheet
 
 from ..entity_classes import IDTracker, Node, Species, SpeciesType, SpeciesReference, Reaction
+from ..pss.pss_reaction_definitions import reaction_types
 from .boolean import reaction_label, reaction_rule_constructor, rule_composer
 
 from ..annotations.annotation_manager import node_annotations, transition_annotations
-from ..utils import MODEL_FIXES_NOTE
+from ..networks.network_api import gene_columns
+from ..pss.config import species_codes
+from ..utils import MODEL_FIXES_NOTE, write_tsv
+
+logger = logging.getLogger(__name__)
+
+# the node file (TabularQual.write_nodes, also BoolNet's): a row per species of the model; the gene columns follow
+# the networks' (gene_columns: 'genes' for one species, else <code>_homologues per species) before 'components'
+NODE_COLUMNS = ['id', 'name', 'display_label', 'node', 'functional_cluster', 'node_type', 'form', 'compartment',
+                'input', 'reactions', 'components']
 
 def tabularqual_annotations(annotated):
     ''' (qualifier, curie) pairs for TabularQual (its qualifiers are all bqbiol), and the links that could not be
@@ -46,6 +57,8 @@ class TabularQual(IDTracker):
 
         self.rules = defaultdict(lambda: {"activation":[], "inhibition":[]})
         self.rules_rx = defaultdict(list)
+        # the products of transcriptional/translational repressions: made from their gene (rule_composer)
+        self.made_from_gene = set()
 
         self.species_dict = {}
         self.transitions = []
@@ -92,7 +105,7 @@ class TabularQual(IDTracker):
         biological_processes = []
         taxons = self.pss_adapter.taxa
         created_iso = self.pss_adapter.export_datetime
-        modified_iso = None
+        modified_iso = created_iso     # (else TabularQual writes the time of writing)
         creators = [TabularQualPerson(
             family_name=creator.family_name,
             given_name=creator.given_name,
@@ -134,7 +147,7 @@ class TabularQual(IDTracker):
 
         # Optional: Print tracking alerts for your skipped items
         for skipped in skipped_links:
-            print(f"TabularQual: warning, skipping or could not parse external link for species {species.name}: {skipped}")
+            logger.warning(f"TabularQual: warning, skipping or could not parse external link for species {species.name}: {skipped}")
 
 
         notes = []
@@ -160,7 +173,7 @@ class TabularQual(IDTracker):
 
         tabqual_species = TabularQualSpecies(
             species_id=species_id,
-            name=species.label,
+            name=species.label,     # until create_transitions() names the species
             compartment=species.compartment,
             constant=species.constant,
             initial_level=None,
@@ -187,11 +200,11 @@ class TabularQual(IDTracker):
 
         if reaction.reaction_type == 'unknown':
             # current_app.logger.info(f"{reaction_id}, undefined reaction type")
-            print(f"TabularQual: {reaction.reaction_id}, unknown reaction type")
+            logger.warning(f"TabularQual: {reaction.reaction_id}, unknown reaction type")
 
         # (1) create reaction object
         if reaction.reaction_id in self.reaction_ids:
-            print(f"TabularQual: {reaction.reaction_id}, already exists")
+            logger.warning(f"TabularQual: {reaction.reaction_id}, already exists")
             return -1
 
         # (2) substrate glyphs and arcs
@@ -218,7 +231,7 @@ class TabularQual(IDTracker):
 
         rule_constructor = reaction_rule_constructor(reaction)
         if rule_constructor is None:
-            print(f"TabularQual: {reaction.reaction_id}, could not construct reaction rule")
+            logger.warning(f"TabularQual: {reaction.reaction_id}, could not construct reaction rule")
             return -1
 
         reaction_rules = rule_constructor(reaction)
@@ -226,12 +239,46 @@ class TabularQual(IDTracker):
         # print("TabularQual: reaction rules:", reaction.reaction_id, reaction_rules)
 
         if not reaction_rules:
-            print(f"TabularQual: {reaction.reaction_id}, no reaction rule generated")
+            logger.warning(f"TabularQual: {reaction.reaction_id}, no reaction rule generated")
             return
 
         for target in sorted(reaction_rules):
             self.rules[target][reaction.reaction_effect].append(reaction_rules[target])
             self.rules_rx[target].append(reaction.reaction_id)
+        if reaction.reaction_type == reaction_types.TRANSCRIPTIONAL_TRANSLATIONAL_REPRESSION:
+            self.made_from_gene.update(reaction_rules)
+
+    def node_columns(self):
+        ''' The columns of the node file: NODE_COLUMNS, with the gene columns of the species collected for '''
+        return NODE_COLUMNS + gene_columns(self.pss_adapter.species)
+
+    def nodes_table(self):
+        ''' A row per species (dicts, node_columns()), sorted by id: its id and name (as in the model), the
+        PSS node (name, display label, functional cluster id, type), form and compartment, whether it is an input
+        (no rule) and the reactions its rule is built from, a complex's components, and its genes in the species
+        collected for (as the networks' node files). After create_transitions(). '''
+        nodes = self.pss_adapter.nodes
+        genes = gene_columns(self.pss_adapter.species)
+        rows = []
+        for (name, form, compartment), species_id in self.species_ids.items():
+            node = nodes.get(name) or Node(name)
+            row = {'id': species_id, 'name': self.species_dict[species_id].name,
+                   'display_label': node.display_label, 'node': name,
+                   'functional_cluster': node.functional_cluster_id, 'node_type': node.type,
+                   'form': form, 'compartment': compartment, 'input': species_id not in self.rules_rx,
+                   'reactions': self.rules_rx.get(species_id, []), 'components': node.components}
+            if genes == ['genes']:
+                row['genes'] = node.genes(species_codes(self.pss_adapter.species)[0])
+            else:
+                row.update({column: node.genes(column.removesuffix('_homologues')) for column in genes})
+            rows.append(row)
+        return sorted(rows, key=lambda row: row['id'])
+
+    def write_nodes(self, filename):
+        ''' Write nodes_table() as a TSV file (lists joined with ``|``); returns the number of species '''
+        rows = self.nodes_table()
+        write_tsv(filename, self.node_columns(), rows)
+        return len(rows)
 
     def create_transitions(self):
         ''' Create TabularQual Transitions from the collected rules '''
@@ -243,7 +290,8 @@ class TabularQual(IDTracker):
             activation_rules = rule_dict["activation"]
             inhibition_rules = rule_dict["inhibition"]
 
-            update_function = rule_composer(species_id, activation_rules, inhibition_rules)
+            update_function = rule_composer(species_id, activation_rules, inhibition_rules,
+                                            made_from_gene=species_id in self.made_from_gene)
 
             transition_id = f"tr_{species_id}"
 
@@ -255,7 +303,7 @@ class TabularQual(IDTracker):
 
             # Optional: Print tracking alerts for your skipped items
             for skipped in skipped_links:
-                print(f"TabularQual: warning, skipping or could not parse external link for species {species_id}: {skipped}")
+                logger.warning(f"TabularQual: warning, skipping or could not parse external link for species {species_id}: {skipped}")
 
             # notes -- generate a note based on how the transition was produced (e.g. if multiple reactions combined...)
             labels = [reaction_label(reaction) for reaction in reactions]
@@ -275,4 +323,11 @@ class TabularQual(IDTracker):
             )
 
             self.transitions.append(transition)
+
+        # with the adapter's full_species_names, the full names (IDTracker.species_names: label, form, compartment),
+        # known once all species are in; else the label
+        if self.pss_adapter.full_species_names:
+            names = self.species_names(self.pss_adapter.nodes)
+            for species_id, species in self.species_dict.items():
+                species.name = names[species_id]
 

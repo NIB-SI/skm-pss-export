@@ -952,7 +952,7 @@ class TestModelFixTransport:
         from pss_export.model_fixes.model_fixes import ModelFixer, TransportReaction
         from pss_export.boolean.boolean import reaction_rule_constructor
 
-        adapter = SimpleNamespace(reactions={}, additional_reactions=[], include_genes=False)
+        adapter = SimpleNamespace(reactions={}, additional_reactions=[], model_fixes_report=[], include_genes=False)
         fix = TransportReaction("AREB/ABF[AT1G45249]", "protein_active", "cytoplasm", "nucleus")
         assert ModelFixer(adapter).apply_model_fixes([fix]) == 1
 
@@ -960,6 +960,38 @@ class TestModelFixTransport:
         assert reaction.reaction_type == rdef.reaction_types.TRANSLOCATION
         assert reaction.reaction_effect == "activation"
         assert reaction_rule_constructor(reaction) is not None
+        # the fix is reported as data (PSSAdapter.model_fixes_report)
+        assert adapter.model_fixes_report == [{
+            "fix_type": "model-fix", "reaction_id": "transport_AREBABF_pa_cyt_to_nuc", "change": "added",
+            "node": "AREB/ABF", "description": "transport of the protein_active form, cytoplasm -> nucleus"}]
+
+
+class TestModelFixQuiet:
+    """quiet model fixing prints nothing; the fixes are in model_fixes_report"""
+
+    def _adapter(self):
+        pytest.importorskip("matplotlib")
+        from types import SimpleNamespace
+        return SimpleNamespace(reactions={}, additional_reactions=[], model_fixes_report=[], include_genes=False)
+
+    def test_quiet(self, capsys):
+        from pss_export.model_fixes.model_fixes import ModelFixer, TransportReaction
+        adapter = self._adapter()
+        fix = TransportReaction("AREB/ABF[AT1G45249]", "protein_active", "cytoplasm", "nucleus")
+        assert ModelFixer(adapter, quiet=True).apply_model_fixes([fix]) == 1
+        assert capsys.readouterr().out == ""
+        assert len(adapter.model_fixes_report) == 1
+
+    def test_not_quiet(self, capsys):
+        from pss_export.model_fixes.model_fixes import ModelFixer, TransportReaction
+        fix = TransportReaction("AREB/ABF[AT1G45249]", "protein_active", "cytoplasm", "nucleus")
+        ModelFixer(self._adapter()).apply_model_fixes([fix])
+        assert "Adding transport reaction" in capsys.readouterr().out
+
+    def test_not_quiet_and_interactive(self):
+        from pss_export.model_fixes.model_fixes import ModelFixer
+        with pytest.raises(ValueError, match="interactive"):
+            ModelFixer(self._adapter(), interactive=True, quiet=True)
 
 
 class TestModelFixTransportGenes:
@@ -976,7 +1008,7 @@ class TestModelFixTransportGenes:
         used = ec.Reaction("rx2", rdef.reaction_types.UNKNOWN, {"reaction_effect": "activation"})
         used.add_substrate(ec.Species("G", form, "nucleus"))
         used.add_product(ec.Species("Y", "metabolite", "nucleus"))
-        a = SimpleNamespace(reactions={"rx1": made, "rx2": used}, additional_reactions=[], include_genes=True,
+        a = SimpleNamespace(reactions={"rx1": made, "rx2": used}, additional_reactions=[], model_fixes_report=[], include_genes=True,
                             reaction_ids=["rx1", "rx2"], nodes={})
         ModelFixer(a, apply_fixes=True).identify_model_fixes()
         return [r for r in a.additional_reactions if r.startswith("transport_")]
@@ -988,13 +1020,34 @@ class TestModelFixTransportGenes:
         assert self._fixes("protein_active") == ["transport_G_pa_cyt_to_nuc"]
 
 
+class TestModelFixTransportDeactivation:
+    """ A deactivation's product is no source to transport from: P is activated in the cytoplasm and switched off
+    in the nucleus; the active form is moved to the nucleus, the inactive form not back (that would replace the
+    cytoplasm's inactive pool, an input of the Boolean model, by a copy of the nucleus' pool, which nothing makes) """
+
+    def test_inactive_form_not_transported_back(self):
+        pytest.importorskip("matplotlib")
+        from types import SimpleNamespace
+        from pss_export.model_fixes.model_fixes import ModelFixer
+        on = ec.Reaction("rx1", rdef.reaction_types.PROTEIN_ACTIVATION, {"reaction_effect": "activation"})
+        on.add_substrate(ec.Species("P", "protein", "cytoplasm"))
+        on.add_product(ec.Species("P", "protein_active", "cytoplasm"))
+        off = ec.Reaction("rx2", rdef.reaction_types.PROTEIN_DEACTIVATION, {"reaction_effect": "inhibition"})
+        off.add_substrate(ec.Species("P", "protein_active", "nucleus"))
+        off.add_product(ec.Species("P", "protein", "nucleus"))
+        a = SimpleNamespace(reactions={"rx1": on, "rx2": off}, additional_reactions=[], model_fixes_report=[],
+                            include_genes=True, reaction_ids=["rx1", "rx2"], nodes={})
+        ModelFixer(a, apply_fixes=True, quiet=True).identify_model_fixes()
+        assert [r for r in a.additional_reactions if r.startswith("transport_")] == ["transport_P_pa_cyt_to_nuc"]
+
+
 class TestModelFixActivation:
     """An active form that is only switched off, with its inactive form in the model, gets an activation from it."""
 
     @staticmethod
     def adapter(*reactions):
         from types import SimpleNamespace
-        return SimpleNamespace(reactions={r.id: r for r in reactions}, additional_reactions=[], include_genes=False)
+        return SimpleNamespace(reactions={r.id: r for r in reactions}, additional_reactions=[], model_fixes_report=[], include_genes=False)
 
     @staticmethod
     def reaction(reaction_id, reaction_type, effect, substrates=(), products=(), modifiers=()):
@@ -1127,3 +1180,92 @@ class TestSpeciesOption:
                                             "e.tsv", "n.tsv", "--neo4j-uri", "bolt://x:7687", "--neo4j-user", "u",
                                             "--neo4j-password", "p"])
         assert (seen["species"], seen["species_match"]) == (["ath", "stu"], value)
+
+
+class TestSpeciesNames:
+    """Full species names (PSSAdapter(full_species_names=True), IDTracker.species_names): display label, form and
+    compartment, unique in a model"""
+
+    def _names(self, *species, nodes=None, location=True):
+        tracker = ec.IDTracker()
+        tracker.location = location
+        for name, form, compartment in species:
+            s = ec.Species(name, form, compartment)
+            tracker.set_species_id(s, tracker.get_species_id(s)[0])
+        return sorted(tracker.species_names(nodes or {}).values())
+
+    def test_label_form_compartment(self):
+        assert self._names(("ABA", "metabolite", "cytoplasm")) == ["ABA (metabolite, cytoplasm)"]
+        assert self._names(("ABF[fc1]", "protein", "cytoplasm"), ("ABF[fc1]", "protein_active", "nucleus")) == \
+            ["ABF (protein, cytoplasm)", "ABF (protein_active, nucleus)"]
+
+    def test_without_compartments(self):
+        assert self._names(("X", "protein", "cytoplasm"), location=False) == ["X (protein)"]
+
+    def test_display_label_from_the_node(self):
+        nodes = {"AREB/ABF[fc00397]": ec.Node("AREB/ABF[fc00397]", short_name="ABF")}
+        assert self._names(("AREB/ABF[fc00397]", "protein", "cytoplasm"), nodes=nodes) == ["ABF (protein, cytoplasm)"]
+
+    def test_two_nodes_with_one_label_get_the_id(self):
+        nodes = {"A[fc1]": ec.Node("A[fc1]", short_name="A"), "A[fc2]": ec.Node("A[fc2]", short_name="A")}
+        names = self._names(("A[fc1]", "protein", "cytoplasm"), ("A[fc2]", "protein", "cytoplasm"), nodes=nodes)
+        assert names == ["A (protein, cytoplasm) [s_A_cyt_p]", "A (protein, cytoplasm) [s_A_cyt_p_1]"]
+
+
+class TestBooleanModelFiles:
+    """BoolNet's node file, the TabularQual export (one file) and the provenance record (no database)"""
+
+    def _adapter(self, fake_collector, **options):
+        activation = ec.Reaction("rx00001", rdef.reaction_types.PROTEIN_ACTIVATION, {"reaction_effect": "activation"})
+        activation.add_substrate(ec.Species("ABF[fc1]", "protein", "cytoplasm"))
+        activation.add_product(ec.Species("ABF[fc1]", "protein_active", "cytoplasm"))
+        activation.add_modifier(ec.Species("SNRK2[fc2]", "protein_active", "cytoplasm"))
+        nodes = {"ABF[fc1]": ec.Node("ABF[fc1]", labels=["PlantCoding", "FunctionalCluster"], short_name="ABF",
+                                     functional_cluster_id="fc1", homologues={"ath": ["AT1G45249", "AT1G49720"]})}
+        fake_collector(reactions={"rx00001": activation}, nodes=nodes)
+        adapter = PSSAdapter(neo4j_uri="bolt://x:7687", neo4j_user="u", neo4j_password="secret", **options)
+        adapter.collect_reactions(nodes_to_ignore=None)
+        return adapter
+
+    def _node_rows(self, adapter, tmp_path):
+        adapter.export("boolnet", filename=str(tmp_path / "model.bnet"), nodes_file=str(tmp_path / "nodes.tsv"))
+        lines = [line.split("\t") for line in (tmp_path / "nodes.tsv").read_text().splitlines()]
+        return {row[0]: dict(zip(lines[0], row)) for row in lines[1:]}
+
+    def test_full_species_names(self, fake_collector, tmp_path):
+        """ default: the label, shared by the node's species; full_species_names: label, form, compartment """
+        default = self._node_rows(self._adapter(fake_collector), tmp_path)
+        assert default["s_ABF_cyt_pa"]["name"] == default["s_ABF_cyt_p"]["name"] == "ABF"
+        full = self._node_rows(self._adapter(fake_collector, full_species_names=True), tmp_path)
+        assert (full["s_ABF_cyt_p"]["name"], full["s_ABF_cyt_pa"]["name"]) == \
+            ("ABF (protein, cytoplasm)", "ABF (protein_active, cytoplasm)")
+
+    def test_tabularqual_has_no_node_file(self):
+        """ the TabularQual spreadsheet carries the species' annotations itself """
+        from pss_export.formats import get_format
+        assert [f.argument for f in get_format("tabularqual").files] == ["filename"]
+
+    def test_node_file(self, fake_collector, tmp_path):
+        adapter = self._adapter(fake_collector)
+        adapter.export("boolnet", filename=str(tmp_path / "model.bnet"), nodes_file=str(tmp_path / "nodes.tsv"))
+        lines = [line.split("\t") for line in (tmp_path / "nodes.tsv").read_text().splitlines()]
+        header, rows = lines[0], {row[0]: dict(zip(lines[0], row)) for row in lines[1:]}
+        assert header[:2] == ["id", "name"] and header[-1] == "genes"
+        abf = rows["s_ABF_cyt_pa"]
+        assert (abf["name"], abf["node"], abf["functional_cluster"], abf["form"], abf["compartment"]) == \
+            ("ABF", "ABF[fc1]", "fc1", "protein_active", "cytoplasm")
+        assert (abf["input"], abf["reactions"], abf["genes"]) == ("False", "rx00001", "AT1G45249|AT1G49720")
+        assert rows["s_SNRK2_cyt_pa"]["input"] == "True"
+
+    def test_provenance(self, fake_collector, tmp_path):
+        import json
+        adapter = self._adapter(fake_collector)
+        model = tmp_path / "model.bnet"
+        adapter.export("boolnet", filename=str(model), provenance=str(tmp_path / "model.json"))
+        record = json.loads((tmp_path / "model.json").read_text())
+        assert record["database"] == "bolt://x:7687" and "secret" not in json.dumps(record)
+        assert record["format"] == "boolnet" and record["reactions"] == ["rx00001"]
+        assert record["model_fixes"] is False and record["model_fixes_report"] == []
+        assert record["files"] == [{"file": "model.bnet",
+                                    "sha256": __import__("hashlib").sha256(model.read_bytes()).hexdigest()}]
+        assert record["exported"].endswith("Z")

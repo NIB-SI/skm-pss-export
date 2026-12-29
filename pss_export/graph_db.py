@@ -6,10 +6,13 @@ and execute queries.
 Internal to the package: PSSAdapter opens a connection for each collection
 of data and closes it afterwards, callers only pass connection settings.
 '''
+import logging
 import os
 from dotenv import dotenv_values
 
 from neo4j import GraphDatabase
+
+logger = logging.getLogger(__name__)
 
 # connection setting -> environment / .env variable
 ENV_VARIABLES = {
@@ -64,7 +67,7 @@ class GraphDB:
 
         # connect to the database
         try:
-            print(f"Connecting to database at {uri} with user {user}")
+            logger.info(f"Connecting to database at {uri} with user {user}")
             self.driver = GraphDatabase.driver(uri, auth=(user, pwd))
         except Exception as e:
             raise ConnectionError(f"Failed to connect to the database: {e}")
@@ -75,7 +78,7 @@ class GraphDB:
         except Exception:
             self.driver.close()
             raise
-        print("Connection established.")
+        logger.info("Connection established.")
 
     def __enter__(self):
         return self

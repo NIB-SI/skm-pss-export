@@ -2,6 +2,7 @@
 PSSAdapter: collects the PSS reactions from the Neo4j database and writes every export.
 '''
 # library imports
+import logging
 import copy
 
 from .config import pss_export_config, pss_schema_config, species_codes
@@ -28,7 +29,21 @@ from .. import sbgn
 # from .pss_dinar_translation import pss_dinar_translation
 
 
-from datetime import datetime
+from datetime import datetime, timezone
+import hashlib
+import importlib.metadata
+import json
+import os
+
+logger = logging.getLogger(__name__)
+
+def pss_export_version():
+    ''' The installed pss-export's version ('unknown' when run from the source without installing it) '''
+    try:
+        return importlib.metadata.version('pss-export')
+    except importlib.metadata.PackageNotFoundError:
+        return 'unknown'
+
 
 ################################################################################
 # Handles all exports, and has paths for endpoints to use
@@ -49,7 +64,8 @@ class PSSAdapter():
                     model_name=None,
                     model_description=None,
                     model_version=None,
-                    creator=None):
+                    creator=None,
+                    full_species_names=False):
         '''
         Constructor for PSSAdapter class.
 
@@ -72,6 +88,10 @@ class PSSAdapter():
         creator : list of str, optional
             Model creators, each in the format of:
             familyName | givenName | organization | email
+        full_species_names : bool
+            Name the models' species (TabularQual Name, SBML name, BoolNet's node file) in full: display label, form
+            and compartment, e.g. "PP2C (protein_active, cytoplasm)", unique in the model. Default: the display label
+            (several species of a node share it).
 
         Returns
         -------
@@ -91,6 +111,8 @@ class PSSAdapter():
 
         self.additional_reactions = []
         self.model_fixes_applied = None     # number of model fixes applied (None: none run)
+        self.model_fixes_report = []        # a row per applied fix (dicts: fix_type, reaction_id, change, node, ...)
+        self.requested = {}                 # the selection asked for: {'reactions': [...]} or {'pathways': [...]}
         self._with_model_fixes = None
 
         # None: made from the selection (model_id, model_name)
@@ -99,6 +121,7 @@ class PSSAdapter():
         self.selection = None                # 'reactions' or 'pathways' if the collection was limited to them
         self.model_description = model_description or "Model exported from the Plant Stress Signalling knowledge graph (PSS) available at https://skm.nib.si using the skm-pss-export package."
         self.model_version = model_version
+        self.full_species_names = full_species_names
 
         if creator:
             self.creators = [Person(*creator.split("|")) for creator in creator] # expects format of: familyName | givenName | organization | email
@@ -140,13 +163,14 @@ class PSSAdapter():
 
         # reset data structures in case of re-collection
         self.model_fixes_applied = None
+        self.model_fixes_report = []
         self._with_model_fixes = None
         self.reactions = {}
         self.reaction_ids = []
         self.nodes = {}
         self.additional_reactions = []
 
-        print("Collecting reactions and annotations from the database...")
+        logger.info("Collecting reactions and annotations from the database...")
 
         # connection is only open while collecting
         with GraphDB(**self.connection_settings) as graph_db:
@@ -159,7 +183,7 @@ class PSSAdapter():
             self.reactions = collector.collect_reactions()
             # sorted, so that the exports are in the same order every time
             self.reaction_ids = sorted(self.reactions)
-            print(f"Collected {len(self.reaction_ids)} reactions.")
+            logger.info(f"Collected {len(self.reaction_ids)} reactions.")
 
             # collect the entities and their annotations
             self.nodes = collector.collect_nodes()
@@ -167,10 +191,12 @@ class PSSAdapter():
             # collect reaction pathways (for SBGN)
             self.reaction_pathways = collector.collect_reaction_pathways(self.reaction_ids)
 
-        self.export_datetime = datetime.now().isoformat()
+        self.export_datetime = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')   # UTC, as TabularQual's dates
         self.access = collector.access
         self.selection = 'reactions' if collector.reaction_filter else 'pathways' if collector.pathway_filter else None
         self.nodes_to_ignore = collector.nodes_to_ignore     # models only
+        self.requested = ({'reactions': sorted(collector.REACTIONS)} if collector.reaction_filter else
+                          {'pathways': sorted(collector.PATHWAYS)} if collector.pathway_filter else {})
 
         # needed for model fixes
         self.include_genes = collector.include_genes
@@ -241,7 +267,7 @@ class PSSAdapter():
         codes = species_codes(self.species) or tuple(pss_schema_config.species)
         return [f"taxonomy:{pss_schema_config.species[code]['taxonomy']}" for code in codes]
 
-    def model_fixes(self, interactive=False, apply_fixes=True):
+    def model_fixes(self, interactive=False, apply_fixes=True, quiet=False):
         ''' Identify model fixes to the collected reactions, and apply them (apply_fixes), or ask for each
         (interactive), changing the collected reactions (see :mod:`pss_export.model_fixes.model_fixes`):
 
@@ -249,7 +275,8 @@ class PSSAdapter():
         2) Add transport reactions for species in multiple compartments.
         3) Add activations from the inactive form for active forms that are only switched off.
 
-        Returns the number of fixes applied; the models note it (model_fixes_applied).
+        Returns the number of fixes applied; the models note it (model_fixes_applied), and model_fixes_report lists
+        them. quiet: print nothing (not with interactive).
         '''
         try:
             from ..model_fixes import ModelFixer
@@ -258,20 +285,22 @@ class PSSAdapter():
                 "Model fixing needs optional dependencies: "
                 "pip install 'pss-export[model-fixing]'") from e
 
-        fixes = ModelFixer(self, apply_fixes=apply_fixes, interactive=interactive).identify_model_fixes()
+        fixes = ModelFixer(self, apply_fixes=apply_fixes, interactive=interactive, quiet=quiet).identify_model_fixes()
         # interactive: the fixes the user accepted are applied, whatever apply_fixes says
         if apply_fixes or interactive:
             self.model_fixes_applied = (self.model_fixes_applied or 0) + fixes
         return fixes
 
-    def with_model_fixes(self):
+    def with_model_fixes(self, quiet=True):
         ''' A copy of the collected data with the model fixes applied (pss_export.model_fixes: translation
         products in the active form, transport reactions between compartments, activations of active forms that are
         only switched off), for the "with model fixes"
-        variant of the models; this adapter stays as collected (exactly PSS). Made once per collection. '''
+        variant of the models; this adapter stays as collected (exactly PSS). Made once per collection. quiet (the
+        default): the fixing prints nothing, the fixes applied are in the copy's model_fixes_report; quiet=False
+        prints what it finds and does (it applies when the copy is made). '''
         if self._with_model_fixes is None:
             fixed = copy.deepcopy(self)
-            fixed.model_fixes(apply_fixes=True, interactive=False)
+            fixed.model_fixes(apply_fixes=True, interactive=False, quiet=quiet)
             self._with_model_fixes = fixed
         return self._with_model_fixes
 
@@ -289,18 +318,14 @@ class PSSAdapter():
             sbml.add_reaction(self.reactions[reaction_id])
 
         for reaction_id in self.additional_reactions:
-            print(reaction_id)
             sbml.add_reaction(self.reactions[reaction_id])
 
+        sbml.name_species()
         n_groups = sbml.add_pathway_groups()
 
-        print("-" * 40)
-        print("Number of species in SBML: ", len(sbml.species_ids))
-        print("Number of pathway groups in SBML: ", n_groups)
-        print("Number of species types in SBML: ", len(sbml.species_types_ids))
-        print("Number of compartments in SBML: ", len(sbml.compartment_ids))
-        print("Number of reactions in SBML: ", len(sbml.reaction_ids))
-        print("-" * 40)
+        logger.info(f"SBML: {len(sbml.species_ids)} species, {n_groups} pathway groups, "
+                    f"{len(sbml.species_types_ids)} species types, {len(sbml.compartment_ids)} compartments, "
+                    f"{len(sbml.reaction_ids)} reactions")
 
         if entities_table:
             sbml.write_entities_table(entities_table)
@@ -318,7 +343,7 @@ class PSSAdapter():
 
     def create_boolnet(self, filename, nodes_file=None):
         ''' The Boolean model in the BoolNet format (the TabularQual model's rules; inputs keep their value),
-        and optionally a node file. Returns the number of rules. '''
+        and optionally its node file (TabularQual.write_nodes). Returns the number of rules. '''
         return create_boolnet(self.boolean_model(), filename, nodes_file)
 
     def create_tabularqual(self, filename=None):
@@ -326,11 +351,8 @@ class PSSAdapter():
 
         tabqual = self.boolean_model()
 
-        print("-" * 40)
-        print("Number of species in TabularQual spreadsheet: ", len(tabqual.species_ids))
-        print("Number of compartments in TabularQual spreadsheet: ", len(tabqual.compartment_ids))
-        print("Number of transitions in TabularQual spreadsheet: ", len(tabqual.transitions))
-        print("-" * 40)
+        logger.info(f"TabularQual: {len(tabqual.species_ids)} species, {len(tabqual.compartment_ids)} compartments, "
+                    f"{len(tabqual.transitions)} transitions")
 
         return tabqual.write(filename)
 
@@ -371,11 +393,54 @@ class PSSAdapter():
         Returns the number of entries. '''
         return faidare.create_faidare(self, filename)
 
-    def export(self, format_key, model_fixes=False, **arguments):
+    def provenance(self, format_key=None, files=None, note=None):
+        ''' Where an export comes from, as a dict (JSON-ready): pss-export's version, the database (its URI, without
+        user or password), the selection (access, species, reactions or pathways asked for, nodes left out of the
+        models), the model, the model fixes applied (model_fixes_report) and the export time; with files (paths), each
+        file's name and sha256; with note (free text, e.g. that the database holds curation not yet confirmed), the
+        note. Of this adapter: for the "with model fixes" variant, call it on with_model_fixes(). '''
+        record = {
+            'pss_export_version': pss_export_version(),
+            'source': 'PSS, the Plant Stress Signalling knowledge graph (https://skm.nib.si)',
+            'database': self.connection_settings['uri'],
+            'exported': self.export_datetime,
+            'format': format_key,
+            'access': self.access,
+            'species': self.species_description,
+            'species_match': self.species_match,
+            'selection': self.requested or 'all reactions',
+            'reactions': list(self.reaction_ids),
+            'nodes_to_ignore': sorted(self.nodes_to_ignore or []),
+            'model_id': self.model_id,
+            'model_name': self.model_name,
+            'full_species_names': self.full_species_names,
+            'model_fixes': self.model_fixes_applied is not None,
+            'model_fixes_report': list(self.model_fixes_report),
+        }
+        if files:
+            record['files'] = [{'file': os.path.basename(path),
+                                'sha256': hashlib.sha256(open(path, 'rb').read()).hexdigest()}
+                               for path in files if path]
+        if note:
+            record['note'] = note
+        return record
+
+    def write_provenance(self, filename, format_key=None, files=None, note=None):
+        ''' Write provenance() as JSON; returns the record '''
+        record = self.provenance(format_key, files, note=note)
+        with open(filename, 'w', encoding='utf-8') as out:
+            json.dump(record, out, indent=2, ensure_ascii=True)
+            out.write('\n')
+        return record
+
+    def export(self, format_key, model_fixes=False, provenance=None, quiet=True, **arguments):
         ''' Write a format of the registry (pss_export.formats) by its key, e.g.
         export("gene-network", edges_file="e.tsv", nodes_file="n.tsv"). The arguments are the
         format's file arguments. model_fixes: the "with model fixes" variant (the formats with
-        ExportFormat.model_fixes), from with_model_fixes(); both variants come from one collection. '''
+        ExportFormat.model_fixes), from with_model_fixes(); both variants come from one collection.
+        provenance: a path to write the export's provenance record to (JSON, see provenance()). quiet (the
+        default): the model fixing prints nothing (the fixes applied are in model_fixes_report and the provenance
+        record); quiet=False prints what it finds and does. '''
         from ..formats import get_format
 
         fmt = get_format(format_key)
@@ -387,5 +452,9 @@ class PSSAdapter():
             raise ValueError(f"'{format_key}' is not available for access '{self.access}'")
         if model_fixes and not fmt.model_fixes:
             raise ValueError(f"'{format_key}' has no variant with model fixes")
-        adapter = self.with_model_fixes() if model_fixes else self
-        return getattr(adapter, fmt.method)(**arguments)
+        adapter = self.with_model_fixes(quiet=quiet) if model_fixes else self
+        result = getattr(adapter, fmt.method)(**arguments)
+        if provenance:
+            adapter.write_provenance(provenance, format_key, [arguments[f.argument] for f in fmt.files
+                                                              if arguments.get(f.argument)])
+        return result

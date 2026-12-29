@@ -1,8 +1,11 @@
+import logging
 import re
 import yaml
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Dict, Any, Tuple, List, Optional
+
+logger = logging.getLogger(__name__)
 
 IDENTIFIERS_ORG = "http://identifiers.org"
 
@@ -47,7 +50,7 @@ class AnnotationManager:
             yaml_filepath = Path(__file__).with_name("annotation_registry.yaml")
 
         if not yaml_filepath.exists():
-            print(f"Warning: Annotation mapping config not found at '{yaml_filepath}'. Running empty.")
+            logger.warning(f"Annotation mapping config not found at '{yaml_filepath}'. Running empty.")
             return
 
         with open(yaml_filepath, "r", encoding="utf-8") as file:

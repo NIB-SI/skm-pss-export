@@ -28,6 +28,11 @@ The fixes, in this order:
    c) else, for proteins, from the endoplasmic reticulum to the cytoplasm;
    d) as a last resort, from the cytoplasm to where it is used.
 
+   "Made" leaves out transports and deactivations: a deactivation returns the protein to its inactive form where it
+   is, and in the Boolean rules only switches its substrate off, so it is no source to transport from (a transport
+   from it would replace the inactive pool where the protein is used, an input of the Boolean model, by a copy of a
+   pool that nothing makes).
+
    Repeated until nothing is left to fix (at most five rounds).
 3) **Activations.** For each active form (``protein_active``, ``complex_active``) that is the target of an inhibition
    but the product of no activation, and whose inactive form (same compartment) is in the model, an activation from
@@ -57,7 +62,6 @@ def _plt():
                           "pip install 'pss-export[model-fixing-plots]' (pygraphviz needs Graphviz)") from e
     return plt
 
-console = Console()
 
 class ModelFixTypes:
     """Class to hold different types of fixes and their explanations."""
@@ -220,11 +224,14 @@ class ActivationReaction:
 
 class ModelFixer:
 
-    def __init__(self, pss_adapter, interactive=False, apply_fixes=True):
+    def __init__(self, pss_adapter, interactive=False, apply_fixes=True, quiet=False):
+        ''' quiet: print nothing (the fixes applied are in the adapter's model_fixes_report); not with interactive '''
+        if quiet and interactive:
+            raise ValueError("interactive model fixing can't be quiet")
         self.pss_adapter = pss_adapter
         self.interactive = interactive
         self.apply_fixes = apply_fixes
-        self.console = Console()
+        self.console = Console(quiet=quiet)
 
     def identify_model_fixes(self, max_iterations=5):
         ''' Identify and optionally apply model fixes to the collected reactions.
@@ -253,7 +260,7 @@ class ModelFixer:
         num_form_fixes_applied = 0
         for iteration in range(max_iterations):
             if iteration > 0:
-                console.print("Rerunning to check for more fixes...\n")
+                self.console.print("Rerunning to check for more fixes...\n")
             self.console.print(f"Iteration {iteration + 1}:")
             num_form_fixes_applied_here = self._identify_model_fixes(
                 part='form')
@@ -281,7 +288,7 @@ class ModelFixer:
         num_location_fixes_applied = 0
         for iteration in range(max_iterations):
             if iteration > 0:
-                console.print("Rerunning to check for more fixes...\n")
+                self.console.print("Rerunning to check for more fixes...\n")
             self.console.print(f"Iteration {iteration + 1}:")
             num_location_fixes_applied_here = self._identify_model_fixes(
                 part='location')
@@ -384,13 +391,13 @@ class ModelFixer:
             subgraph = data['subgraph']
             fixes = fixing_func(node_name, species, subgraph)
             if len(fixes) == 0:
-                console.print("\nNo automatic fix identified for this node.")
+                self.console.print("\nNo automatic fix identified for this node.")
             else:
-                console.print("\nSuggested fixes:")
+                self.console.print("\nSuggested fixes:")
                 # print the suggested fixes
                 for fix in fixes:
-                    console.print(f" - {fix}")
-                console.print()
+                    self.console.print(f" - {fix}")
+                self.console.print()
 
             if self.interactive:
                 num_fixes_applied_here = self._interactive_fixing(
@@ -435,11 +442,11 @@ class ModelFixer:
             }
             self.console.print(f" - Component {i} has forms: {forms_in_comp}")
             comp_forms.append(forms_in_comp)
-        console.print()
+        self.console.print()
 
         # if there are more than two components, too complex to fix automatically
         if len(components) > 2:
-            console.print(
+            self.console.print(
                 "More than two components, too complex to fix automatically.")
 
         # Multiple components, some with "protein" and some with "protein_active"
@@ -455,7 +462,7 @@ class ModelFixer:
 
             # option 1 - we can change translation/transcription to output protein active
             # find all translation reactions in this component
-            console.print(
+            self.console.print(
                 "Looking for translation reactions in the 'protein' component..."
             )
             translation_reactions = [
@@ -467,11 +474,11 @@ class ModelFixer:
             ]
             if translation_reactions:
                 fix_type = ModelFixTypes.FORM_PROTEIN_PRODUCT_ACTIVE
-                console.print(
+                self.console.print(
                     f"[green]Suggestion: {ModelFixTypes.get_explanation(fix_type)}"
                 )
                 for reaction_id in translation_reactions:
-                    console.print(
+                    self.console.print(
                         f" - transcription/translation reaction {reaction_id} producing 'protein' form."
                     )
                     fix = ReactionFix(reaction_id=reaction_id,
@@ -482,7 +489,7 @@ class ModelFixer:
                     fixes.append(fix)
                 fix_identified = True
             else:
-                console.print(
+                self.console.print(
                     "[orange]No translation reactions found in the 'protein' component."
                 )
 
@@ -490,7 +497,7 @@ class ModelFixer:
 
                 # option 2 - we can change binding/oligomerisation to use protein_active as substrate
                 # find all binding/oligomerisation reactions in these components
-                console.print(
+                self.console.print(
                     "Looking for binding/oligomerisation reactions in the 'protein' component..."
                 )
                 binding_reactions = [
@@ -502,11 +509,11 @@ class ModelFixer:
                 ]
                 if binding_reactions:
                     fix_type = ModelFixTypes.FORM_COMPLEX_SUBSTRATE_ACTIVE
-                    console.print(
+                    self.console.print(
                         f"[green]Suggestion: {ModelFixTypes.get_explanation(fix_type)}"
                     )
                     for reaction_id in binding_reactions:
-                        console.print(
+                        self.console.print(
                             f" - binding/oligomerisation reaction {reaction_id} using 'protein' form as substrate."
                         )
                         fix = ReactionFix(reaction_id=reaction_id,
@@ -517,13 +524,13 @@ class ModelFixer:
                         fixes.append(fix)
                     fix_identified = True
                 else:
-                    console.print(
+                    self.console.print(
                         "[dark_orange]No binding/oligomerisation reactions found in the 'protein' component, cannot suggest fix."
                     )
 
         # similarly if we have complex and complex_active (with no link between), then suggest to make all 'complex' to 'complex_active'
         elif {'complex'} in comp_forms and {'complex_active'} in comp_forms:
-            console.print(
+            self.console.print(
                 "Found components with expected forms 'complex' and 'complex_active'."
             )
             # find the components with "complex"
@@ -541,11 +548,11 @@ class ModelFixer:
                 ]
                 if binding_reactions:
                     fix_type = ModelFixTypes.FORM_COMPLEX_PRODUCT_ACTIVE
-                    console.print(
+                    self.console.print(
                         f"[green]Suggestion: {ModelFixTypes.get_explanation(fix_type)}"
                     )
                     for reaction_id in binding_reactions:
-                        console.print(
+                        self.console.print(
                             f" - binding/oligomerisation reaction {reaction_id} producing 'complex' form."
                         )
                         fix = ReactionFix(reaction_id=reaction_id,
@@ -557,7 +564,7 @@ class ModelFixer:
                     fix_identified = True
 
             if not fix_identified:
-                console.print(
+                self.console.print(
                     "[dark_orange]No binding/oligomerisation reactions found in the 'complex' component, cannot suggest fix."
                 )
 
@@ -583,7 +590,7 @@ class ModelFixer:
 
         for form, form_species in forms_dict.items():
 
-            console.print(f"[bold blue]\nConsidering form '{form}'")
+            self.console.print(f"[bold blue]\nConsidering form '{form}'")
 
             if form == 'gene':
                 # a modelling rule: genes are not transported (a gene in two compartments is a data error)
@@ -614,18 +621,22 @@ class ModelFixer:
                     self.console.print(
                         f" - Component {i} has locations: {locations_in_comp}")
                     comp_locations.append(locations_in_comp)
-            console.print()
+            self.console.print()
 
             # (the compartments as sorted lists, not sets: the same reactions always give the same fixes, in the same
             # order; a set's order of strings changes from run to run)
 
             # find all compartments where the form_species is produced (product of a reaction)
-            # (excluding produced by transport reactions)
+            # (excluding produced by transport reactions, and by deactivations: a deactivation returns the
+            # protein to its inactive form where it is, and in the Boolean rules it only switches its substrate
+            # off, so its product is no source to transport from: a transport from it would replace the inactive
+            # pool where the protein is used by a copy of a pool nothing produces)
             producing_compartments = sorted({
                 subgraph.nodes[v].get('compartment')
                 for r in subgraph.nodes
                 if subgraph.nodes[r].get('type') == 'reaction' and subgraph.
-                nodes[r].get('reaction_type') != reaction_types.TRANSLOCATION
+                nodes[r].get('reaction_type') not in (reaction_types.TRANSLOCATION,
+                                                      reaction_types.PROTEIN_DEACTIVATION)
                 for u, v, data in subgraph.out_edges(r, data=True)
                 if data.get('type') == 'product' and v in form_species
             }, key=str)
@@ -651,16 +662,16 @@ class ModelFixer:
                 and u in form_species
             }, key=str)
 
-            console.print(
+            self.console.print(
                 f"Producing compartments: {','.join(list(producing_compartments)) if producing_compartments else 'None'}"
             )
-            console.print(
+            self.console.print(
                 f"Produced by transport into compartments: {','.join(list(transport_producing_compartments)) if transport_producing_compartments else 'None'}"
             )
-            console.print(
+            self.console.print(
                 f"Consuming compartments: {','.join(list(consuming_compartments)) if consuming_compartments else 'None'}"
             )
-            console.print()
+            self.console.print()
 
             # check if there are compartments where it is consumed but not
             # produced or transported to. Then we need to figure out how to get
@@ -671,32 +682,32 @@ class ModelFixer:
                 if (comp in producing_compartments) or (
                         comp in transport_producing_compartments):
                     continue
-                console.print(
+                self.console.print(
                     f"Node is consumed in '{comp}' but not produced or transported to there."
                 )
                 need_to_transport_to.append(comp)
 
             if need_to_transport_to:
-                console.print()
+                self.console.print()
                 # create a transport reaction to transport to these comps
                 # first figure out where it comes from...
                 if len(producing_compartments) == 0:
-                    console.print(
+                    self.console.print(
                         "[dark_orange]Node is not produced in any compartment, no obvious compartment to transport from.\n"
                     )
                 elif len(producing_compartments) > 1:
-                    console.print(
+                    self.console.print(
                         "[dark_orange]Node is produced in multiple compartments, no obvious compartment to transport from.\n"
                     )
                 else:
                     source_compartment = producing_compartments.pop()
 
                     fix_type = ModelFixTypes.LOC_TRANSPORT_TO_CONSUMED
-                    console.print(
+                    self.console.print(
                         f"[green]Suggestion: {ModelFixTypes.get_explanation(fix_type)}"
                     )
                     for comp in need_to_transport_to:
-                        console.print(
+                        self.console.print(
                             f" - transport '{form}' from '{source_compartment}' to '{comp}'"
                         )
                         fix = TransportReaction(name=node_name,
@@ -714,16 +725,16 @@ class ModelFixer:
             for comp in producing_compartments:
                 if comp in consuming_compartments:
                     continue
-                console.print(
+                self.console.print(
                     f"Node is produced in '{comp}' but not consumed there.")
                 need_to_transport_from.append(comp)
 
             if need_to_transport_from:
-                console.print()
+                self.console.print()
                 # create a transport reaction to transport from these comps
                 # first figure out where it goes to...
                 if len(consuming_compartments) == 0:
-                    console.print(
+                    self.console.print(
                         "[dark_orange]Node is not consumed in any compartment, no obvious compartments to transport to.\n"
                     )
                 else:
@@ -732,12 +743,12 @@ class ModelFixer:
                         if not ((c in producing_compartments) or (c in transport_producing_compartments))]
                     if target_compartments:
                         fix_type = ModelFixTypes.LOC_TRANSPORT_FROM_PRODUCED
-                        console.print(
+                        self.console.print(
                             f"[green]Suggestion: {ModelFixTypes.get_explanation(fix_type)}"
                         )
                         for target_compartment in target_compartments:
                             for comp in need_to_transport_from:
-                                console.print(
+                                self.console.print(
                                     f" - transport '{form}' from '{comp}' to '{target_compartment}'"
                                 )
                                 fix = TransportReaction(name=node_name,
@@ -756,10 +767,10 @@ class ModelFixer:
                 ] and 'endoplasmic reticulum' in locations.values():
                     if 'cytoplasm' in consuming_compartments:
                         fix_type = ModelFixTypes.LOC_TRANSPORT_PROTEIN_ER_TO_CYT
-                        console.print(
+                        self.console.print(
                             f"[green]Suggestion: {ModelFixTypes.get_explanation(fix_type)}"
                         )
-                        console.print(
+                        self.console.print(
                             f" - transport '{form}' from 'endoplasmic reticulum' to 'cytoplasm'."
                         )
                         fix = TransportReaction(name=node_name,
@@ -779,11 +790,11 @@ class ModelFixer:
                         if not ((c == 'cytoplasm') or (c in transport_producing_compartments))]
                     if target_compartments:
                         fix_type = ModelFixTypes.LOC_TRANSPORT_FROM_CYT
-                        console.print(
+                        self.console.print(
                             f"[green]Suggestion: {ModelFixTypes.get_explanation(fix_type)}"
                         )
                         for comp in target_compartments:
-                            console.print(
+                            self.console.print(
                                 f" - transport '{form}' from 'cytoplasm' to '{comp}'."
                             )
                             fix = TransportReaction(name=node_name,
@@ -803,35 +814,41 @@ class ModelFixer:
 
         # if no fixes, wait for the user to skip to the next one or quit
         if not fixes:
-            action = console.input(
+            action = self.console.input(
                 "Enter 's' to skip to the next node, or 'q' to quit: ").strip(
                 ).lower()
             _plt().clf()  # close plot once user has made a choice
             if action == 's':
-                console.print(f"   - Skipping node {node_name.split('[')[0]}")
+                self.console.print(f"   - Skipping node {node_name.split('[')[0]}")
             elif action == 'q':
-                console.print("Exiting model fixing.")
+                self.console.print("Exiting model fixing.")
                 return -1
             else:
-                console.print("Invalid input, skipping.")
+                self.console.print("Invalid input, skipping.")
 
         # ask the user what to do if we found a fix
         else:
-            action = console.input(
+            action = self.console.input(
                 "Enter 'a' to apply the fix(es), 's' to skip, or 'q' to quit: "
             ).strip().lower()
             _plt().clf()  # close plot once user has made a choice
             if action == 'a':
                 num_applied = self.apply_model_fixes(fixes)
             elif action == 's':
-                console.print(f"   - Skipping node {node_name}")
+                self.console.print(f"   - Skipping node {node_name}")
             elif action == 'q':
-                console.print("Exiting model fixing.")
+                self.console.print("Exiting model fixing.")
                 return -1
             else:
-                console.print("Invalid input, skipping.")
+                self.console.print("Invalid input, skipping.")
 
         return num_applied
+
+    def record_fix(self, fix_type, reaction_id, change, node, description):
+        ''' Note an applied fix in the adapter's model_fixes_report (a row per fix) '''
+        self.pss_adapter.model_fixes_report.append({
+            'fix_type': fix_type, 'reaction_id': reaction_id, 'change': change,
+            'node': IDTracker.get_display_label(node), 'description': description})
 
     def apply_model_fixes(self, fixes):
         num_fixes_applied = 0
@@ -850,11 +867,15 @@ class ModelFixer:
                             self.console.print(
                                 f"Applying fix: Changing form of {species.name} in reaction {reaction.id} from {species.form} to {fix.new_form}."
                             )
+                            self.record_fix(fix.fix_type, reaction.id, 'changed', species.name,
+                                            f"{fix.species_role} form {species.form} -> {fix.new_form}")
                             species.form = fix.new_form
                         elif fix.new_location:
                             self.console.print(
                                 f"Applying fix: Changing location of {species.name} in reaction {reaction.id} from {species.compartment} to {fix.new_location}."
                             )
+                            self.record_fix(fix.fix_type, reaction.id, 'changed', species.name,
+                                            f"{fix.species_role} location {species.compartment} -> {fix.new_location}")
                             species.compartment = fix.new_location
                         num_fixes_applied += 1
                 reaction.add_export_note(ModelFixTypes.get_note(fix.fix_type))
@@ -886,6 +907,8 @@ class ModelFixer:
                 new_reaction.added_by_model_fixes = True
                 self.pss_adapter.reactions[reaction_id] = new_reaction
                 self.pss_adapter.additional_reactions.append(reaction_id)
+                self.record_fix(fix.fix_type, reaction_id, 'added', fix.name,
+                                f"transport of the {fix.form} form, {fix.source_compartment} -> {fix.target_compartment}")
                 num_fixes_applied += 1
 
             elif isinstance(fix, ActivationReaction):
@@ -913,6 +936,8 @@ class ModelFixer:
                 new_reaction.added_by_model_fixes = True
                 self.pss_adapter.reactions[reaction_id] = new_reaction
                 self.pss_adapter.additional_reactions.append(reaction_id)
+                self.record_fix(fix.fix_type, reaction_id, 'added', fix.name,
+                                f"activation {fix.inactive_form} -> {fix.form}, in the {fix.compartment}")
                 num_fixes_applied += 1
 
         self.console.print("[bold green]Model fixes applied!")

@@ -12,6 +12,7 @@ Commons): a header, and the first three columns are source, interaction, target.
   their genes. The same edge columns as the interaction network.
 '''
 
+import logging
 import json
 from itertools import product as pairs
 
@@ -19,6 +20,8 @@ from ..entity_classes import Node
 from ..pss.config import pss_export_config, pss_schema_config, species_codes
 from ..pss.pss_reaction_definitions import edge_types, participant_roles
 from ..utils import sbo, write_tsv
+
+logger = logging.getLogger(__name__)
 
 # the rule groups (interaction_rules) that are modifiers: their influence on their own entity is kept
 MODIFIER_GROUPS = ['modifiers', 'activating_modifiers', 'inhibiting_modifiers']
@@ -90,7 +93,7 @@ def interaction_edges(reaction, nodes):
 
     rules = pss_export_config.interaction_rules.get(reaction.reaction_type, {}).get(reaction.reaction_effect)
     if rules is None:
-        print(f"Interaction network: {reaction.reaction_id}, no interaction rules for "
+        logger.warning(f"Interaction network: {reaction.reaction_id}, no interaction rules for "
               f"({reaction.reaction_type}, {reaction.reaction_effect})")
         return []
 

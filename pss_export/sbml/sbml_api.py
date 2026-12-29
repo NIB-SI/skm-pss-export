@@ -1,3 +1,4 @@
+import logging
 import re
 from datetime import datetime
 from html import escape
@@ -12,6 +13,8 @@ from ..pss.pss_reaction_definitions import participant_roles
 from ..annotations.annotation_manager import IDENTIFIERS_ORG, node_annotations, reaction_annotations
 from ..pss.config import pss_export_config
 from ..utils import MODEL_FIXES_NOTE
+
+logger = logging.getLogger(__name__)
 
 SBML_LEVEL = 3
 SBML_VERSION = 2
@@ -232,7 +235,7 @@ class SBML(SBMLDocument, IDTracker):
         node = self.node(species)
         annotations, skipped_links = node_annotations(node, self.pss_adapter.nodes, self.pss_adapter.species)
         for skipped in skipped_links:
-            print(f"SBML: warning, skipping or could not parse external link for species {species.name}: {skipped}")
+            logger.warning(f"SBML: warning, skipping or could not parse external link for species {species.name}: {skipped}")
 
         for annotation in annotations:
             check(sp.addCVTerm(to_cvterm(annotation)), f"add annotation {annotation.url} to species {species.name}")
@@ -246,6 +249,15 @@ class SBML(SBMLDocument, IDTracker):
 
         for pathway in node.all_pathways:
             self.pathway_members.setdefault(pathway, set()).add(sp.getId())
+
+    def name_species(self):
+        ''' With the adapter's full_species_names, give the species their full names (IDTracker.species_names: label,
+        form, compartment), once all are in; else they keep the display label '''
+        if not self.pss_adapter.full_species_names:
+            return
+        names = self.species_names(self.pss_adapter.nodes)
+        for sp in self.sbml_model.getListOfSpecies():
+            sp.setName(names[sp.getId()])
 
     def add_pathway_groups(self):
         ''' A group (Groups package, kind classification) per PSS pathway, with the species of its entities as
@@ -378,7 +390,7 @@ class SBML(SBMLDocument, IDTracker):
 
         annotations, skipped_links = reaction_annotations(reaction)
         for skipped in skipped_links:
-            print(f"SBML: warning, skipping or could not parse external link for reaction {reaction.reaction_id}: {skipped}")
+            logger.warning(f"SBML: warning, skipping or could not parse external link for reaction {reaction.reaction_id}: {skipped}")
         for annotation in annotations:
             check(rxn.addCVTerm(to_cvterm(annotation)), f"add annotation {annotation.url} to reaction {reaction.reaction_id}")
 
@@ -415,11 +427,11 @@ class SBML(SBMLDocument, IDTracker):
 
         if reaction.reaction_type == 'unknown':
             # current_app.logger.info(f"{reaction_id}, undefined reaction type")
-            print(f"SBML: {reaction.reaction_id}, unknown reaction type")
+            logger.warning(f"SBML: {reaction.reaction_id}, unknown reaction type")
 
         # (1) create reaction object
         if reaction.reaction_id in self.reaction_ids:
-            print(f"SBML: {reaction.reaction_id}, already exists")
+            logger.warning(f"SBML: {reaction.reaction_id}, already exists")
             return -1
 
         rxn = self.create_sbml_reaction(reaction)

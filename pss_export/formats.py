@@ -56,6 +56,12 @@ class ExportFormat:
         ''' The URL of the format's documentation, or None '''
         return DOCS_URL + self.docs if self.docs else None
 
+    def collect_options(self, nodes_to_ignore='default'):
+        ''' The collect_reactions options to make this format with: the models (the formats with model_fixes) leave
+        out the nodes to ignore (nodes_to_ignore as collect_reactions takes it: 'default', the configured list; None;
+        node names), the networks keep every node. Formats with the same options can share one collection. '''
+        return {'nodes_to_ignore': nodes_to_ignore if self.model_fixes else None}
+
 
 TSV = 'text/tab-separated-values'
 
@@ -122,10 +128,11 @@ FORMATS = {f.key: f for f in [
         description=('The Boolean model in the BoolNet format (`targets, factors`), for BoolNet, '
                      '[pyboolnet](https://pyboolnet.readthedocs.io) and [BoolDog](https://nib-si.github.io/BoolDog/): '
                      'the same rules and species ids as the TabularQual export; inputs keep their value. A node file '
-                     'labels the species ids.'),
+                     'describes the species.'),
         method='create_boolnet',
         files=(FormatFile('filename', 'model', 'bnet', 'text/plain'),
-               FormatFile('nodes_file', 'nodes', 'tsv', TSV, 'the species ids and their PSS nodes')),
+               FormatFile('nodes_file', 'nodes', 'tsv', TSV,
+                          'the species: names, PSS nodes, forms, compartments and genes')),
         model_fixes=True,
         docs='formats/boolnet.html',
     ),

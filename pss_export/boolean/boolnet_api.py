@@ -5,13 +5,11 @@ machinery, species ids and rules); species without a rule of their own (inputs) 
 as BoolNet needs every variable defined. Comments after the header give the model's notes (as the SBML and
 TabularQual models' notes: description, version, access, species, source, export date, model fixes), and a comment
 above each rule lists the reactions it is built from (marked if the model fixes added or changed them).
-Optionally a node file: per species id its PSS node, display label, form, location and type.
+Optionally a node file, the TabularQual model's (TabularQual.write_nodes): per species id its name, PSS node,
+form, compartment and genes.
 '''
-from ..entity_classes import Node
-from ..utils import MODEL_FIXES_NOTE, write_tsv
+from ..utils import MODEL_FIXES_NOTE
 from .boolean import reaction_label
-
-NODE_COLUMNS = ['id', 'display_label', 'name', 'node_type', 'form', 'location']
 
 
 def model_notes(adapter):
@@ -43,11 +41,5 @@ def create_boolnet(tabqual, filename, nodes_file=None):
         out.write('\n'.join(lines) + '\n')
 
     if nodes_file:
-        nodes = tabqual.pss_adapter.nodes
-        rows = []
-        for (name, form, compartment), species_id in tabqual.species_ids.items():
-            node = nodes.get(name) or Node(name)
-            rows.append({'id': species_id, 'display_label': node.display_label, 'name': name,
-                         'node_type': node.type, 'form': form, 'location': compartment})
-        write_tsv(nodes_file, NODE_COLUMNS, sorted(rows, key=lambda r: r['id']))
+        tabqual.write_nodes(nodes_file)
     return len(targets)

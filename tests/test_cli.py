@@ -46,7 +46,7 @@ def test_model_fixes_recorded(monkeypatch, apply_fixes, interactive, recorded):
     from pss_export import PSSAdapter
 
     class FakeFixer:
-        def __init__(self, adapter, apply_fixes, interactive):
+        def __init__(self, adapter, apply_fixes, interactive, quiet=False):
             pass
 
         def identify_model_fixes(self):

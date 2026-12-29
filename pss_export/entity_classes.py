@@ -2,11 +2,14 @@
 
 '''
 
+import logging
 import re
 from copy import copy
 
 from .pss.config import pss_export_config, pss_schema_config
 from .pss.pss_reaction_definitions import edge_types, reaction_classes, participant_roles, reaction_subtypes
+
+logger = logging.getLogger(__name__)
 
 #-------------------------------------
 #  Helper classes (for nodes and reactions)
@@ -71,7 +74,7 @@ class Reaction:
             edge_type = edge.type # edges only have 1 type
 
             if edge_type not in edge_types.INPUTS + edge_types.OUTPUTS + edge_types.MODIFIERS:
-                print(f"Reaction: {edge_type}, {self.reaction_id}")
+                logger.warning(f"Reaction: {edge_type}, {self.reaction_id}")
                 continue
 
             # the participant as collected (for the lossless exports)
@@ -463,6 +466,20 @@ class IDTracker:
 
             return filename
 
+    def species_names(self, nodes):
+        ''' {species id: full name}: the node's display label, form and compartment, e.g. "PP2C (protein_active,
+        cytoplasm)" (no compartment when the export has none); two nodes with one display label: the id added, e.g.
+        "A (protein, cytoplasm) [s_A_cyt_p_1]", so that each name is unique. nodes: the collected nodes, by name. '''
+        names = {}
+        for (name, form, compartment), id_ in self.species_ids.items():
+            label = (nodes.get(name) or Node(name)).display_label
+            details = [form] + ([compartment] if compartment and compartment != 'none' else [])
+            names[id_] = f"{label} ({', '.join(details)})"
+        counts = {}
+        for name in names.values():
+            counts[name] = counts.get(name, 0) + 1
+        return {id_: name if counts[name] == 1 else f"{name} [{id_}]" for id_, name in names.items()}
+
     def get_species_id(self, species):
         '''
         Returns the ID of a species.
@@ -490,15 +507,15 @@ class IDTracker:
 
             if self.verbose:
                 # print all the species details to see why it possible duplicated
-                print(f"Duplicate species ID found: {id_} for species {species}")
+                logger.info(f"Duplicate species ID found: {id_} for species {species}")
 
                 # list the duplicated species
                 for (name, form, compartment), existing_id in self.species_ids.items():
                     if existing_id == id_:
-                        print("Existing species with same ID:")
-                        print(f" - species.name: {name}")
-                        print(f" - species.form: {form}")
-                        print(f" - species.compartment: {compartment}")
+                        logger.info("Existing species with same ID:")
+                        logger.info(f" - species.name: {name}")
+                        logger.info(f" - species.form: {form}")
+                        logger.info(f" - species.compartment: {compartment}")
 
             id_ += '_1'
 
@@ -520,14 +537,14 @@ class IDTracker:
 
             if self.verbose:
                 # print all the species_type details to see why it possible duplicated
-                print(f"Duplicate species type ID found: {id_} for species type {species_type}")
+                logger.info(f"Duplicate species type ID found: {id_} for species type {species_type}")
 
                 # list the duplicated species types
                 for (name, form), existing_id in self.species_types_ids.items():
                     if existing_id == id_:
-                        print("Existing species type with same ID:")
-                        print(f" - species_type.name: {name}")
-                        print(f" - species_type.form: {form}")
+                        logger.info("Existing species type with same ID:")
+                        logger.info(f" - species_type.name: {name}")
+                        logger.info(f" - species_type.form: {form}")
 
             id_ += '_1'
 
