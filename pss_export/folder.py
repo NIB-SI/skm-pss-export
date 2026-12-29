@@ -4,23 +4,35 @@ Exports into a folder, under the file names of the SKM web app's downloads:
     <folder>/<format>/<file>.<ext>                       e.g. tabularqual/model.xlsx, boolnet/nodes.tsv
     <folder>/<format>/<file>-with-model-fixes.<ext>      the "with model fixes" variant of a model
     <folder>/gene-network/<species>/<file>.<ext>
-    <folder>/<format>/provenance[-with-model-fixes].json the provenance record of the format's files (export_to_folder)
+    <folder>/ro-crate-metadata.json                      where the files come from: an RO-Crate (export_to_folder)
+    <folder>/model-fixes.tsv                             the model fixes applied (with a "with model fixes" variant)
 
 :func:`file_path` and :func:`format_paths` give the paths, :func:`write_format` writes one format of a collection there, and
 :func:`export_to_folder` collects a selection and writes several formats, collecting each format as the registry says
 (:meth:`~pss_export.formats.ExportFormat.collect_options`: the networks keep every node).
 '''
 
+import hashlib
 import logging
 from pathlib import Path
 
+from rocrate.model.contextentity import ContextEntity
+from rocrate.model.softwareapplication import SoftwareApplication
+from rocrate.rocrate import ROCrate
+
 from .formats import FORMATS, get_format
-from .pss.pss_adapter import PSSAdapter
+from .pss.pss_adapter import PSSAdapter, pss_export_version
+from .utils import write_tsv
 
 logger = logging.getLogger(__name__)
 
 MODEL_FIXES_SUFFIX = '-with-model-fixes'
 GENE_NETWORK = 'gene-network'
+CRATE_FILE = 'ro-crate-metadata.json'
+MODEL_FIXES_FILE = 'model-fixes.tsv'
+MODEL_FIXES_COLUMNS = ['fix_type', 'reaction_id', 'change', 'node', 'description']
+PSS_LICENSE = 'https://creativecommons.org/licenses/by-nc/4.0/'
+PSS_EXPORT_URL = 'https://github.com/NIB-SI/skm-pss-export'
 
 
 def _format_folder(folder, format_key, species=None):
@@ -42,11 +54,6 @@ def format_paths(folder, format_key, species=None, model_fixes=False):
             for f in get_format(format_key).files}
 
 
-def provenance_path(folder, format_key, species=None, model_fixes=False):
-    ''' The path of a format's provenance record in an export folder '''
-    return _format_folder(folder, format_key, species) / f"provenance{MODEL_FIXES_SUFFIX if model_fixes else ''}.json"
-
-
 def write_format(adapter, folder, format_key, model_fixes=False, species=None):
     ''' Write a format of an adapter's collection into folder, under file_path's names (folders made as needed,
     files overwritten); only the format's files, nothing else. species: the gene network's species, its subfolder
@@ -63,7 +70,7 @@ def write_format(adapter, folder, format_key, model_fixes=False, species=None):
 
 
 def export_to_folder(folder, formats, *, access='public', species=None, species_match='any', reactions=None,
-                     pathways=None, nodes_to_ignore='default', model_fixes=False, provenance=True, note=None,
+                     pathways=None, nodes_to_ignore='default', model_fixes=False, crate=True, note=None,
                      **adapter_options):
     ''' Collect a selection of PSS and write formats of it into folder (the layout in the module's description).
 
@@ -82,10 +89,11 @@ def export_to_folder(folder, formats, *, access='public', species=None, species_
     model_fixes : bool or iterable of bool
         For the models (the formats with a "with model fixes" variant): False (exactly PSS), True (with model fixes)
         or both, (False, True). The other formats are written once, without.
-    provenance : bool
-        Write a provenance record (PSSAdapter.provenance) per format and variant, next to its files.
+    crate : bool
+        Describe the files in an RO-Crate (ro-crate-metadata.json in folder, see write_crate), with the model fixes
+        applied as model-fixes.tsv. One call per folder: a later call replaces the crate.
     note : str, optional
-        Free text for the provenance records, e.g. that the database holds curation not yet confirmed.
+        Free text for the crate's description, e.g. that the database holds curation not yet confirmed.
     **adapter_options
         For PSSAdapter: the connection (neo4j_uri, neo4j_user, neo4j_password; else the environment or .env) and the
         model's details (model_id, model_name, full_species_names, ...).
@@ -93,7 +101,7 @@ def export_to_folder(folder, formats, *, access='public', species=None, species_
     Returns
     -------
     dict
-        {'<format>' or '<format>-with-model-fixes': {file name: path, ..., 'provenance': path}}
+        {'<format>' or '<format>-with-model-fixes': {file name: path}}
     '''
     formats = list(formats)
     unknown = [key for key in formats if key not in FORMATS]
@@ -119,18 +127,81 @@ def export_to_folder(folder, formats, *, access='public', species=None, species_
             adapters[key] = adapter
         return adapters[key]
 
-    written = {}
+    written, model_fixes_report = {}, None
     for key in formats:
         fmt = get_format(key)
         subfolder = gene_network_species if key == GENE_NETWORK else None
         for fixes in (variants if fmt.model_fixes else (False,)):
             adapter = adapter_for(fmt)
             paths = write_format(adapter, folder, key, model_fixes=fixes, species=subfolder)
-            if provenance:
-                source = adapter.with_model_fixes() if fixes else adapter
-                record = provenance_path(folder, key, species=subfolder, model_fixes=fixes)
-                source.write_provenance(record, key, list(paths.values()), note=note)
-                paths['provenance'] = record
+            if fixes:
+                model_fixes_report = adapter.with_model_fixes().model_fixes_report
             written[key + (MODEL_FIXES_SUFFIX if fixes else '')] = paths
             logger.info(f"{key}{' (with model fixes)' if fixes else ''}: {', '.join(str(p) for p in paths.values())}")
+    if crate:
+        write_crate(folder, written, next(iter(adapters.values())), model_fixes_report, note=note)
     return written
+
+
+def write_crate(folder, written, adapter, model_fixes_report=None, note=None):
+    ''' Describe the files written into folder (export_to_folder's result) as an RO-Crate (ro-crate-metadata.json):
+    the folder (the model's name, version and description, the note, the license, the export time), each file (media
+    type, size, sha256; a "with model fixes" file is based on its plain variant), the model fixes applied
+    (model-fixes.tsv, if a "with model fixes" file was written), and the export (pss-export and its version, PSS,
+    the selection). adapter: a collection the files were made from (the selection, model and export time);
+    model_fixes_report: the fixes applied to the "with model fixes" files. '''
+    folder = Path(folder)
+    rocrate = ROCrate(gen_preview=False)
+    rocrate.name = adapter.model_name
+    rocrate.description = ' '.join(x for x in (adapter.model_description, note) if x)
+    rocrate.license = rocrate.add(ContextEntity(rocrate, PSS_LICENSE, properties={
+        '@type': 'CreativeWork', 'name': 'CC BY-NC 4.0',
+        'description': 'Creative Commons Attribution-NonCommercial 4.0 International'}))
+    rocrate.datePublished = adapter.export_datetime
+    if adapter.model_version:
+        rocrate.root_dataset['version'] = adapter.model_version
+
+    def add_file(path, media_type, **properties):
+        return rocrate.add_file(path, dest_path=Path(path).relative_to(folder).as_posix(), properties={
+            'encodingFormat': media_type, 'contentSize': str(Path(path).stat().st_size),
+            'sha256': hashlib.sha256(Path(path).read_bytes()).hexdigest(), **properties})
+
+    files, fixed = [], []
+    for variant, paths in written.items():
+        key = variant.removesuffix(MODEL_FIXES_SUFFIX)
+        fmt = get_format(key)
+        format_files = {f.name: f for f in fmt.files}
+        for name, path in paths.items():
+            properties = {'name': f"{fmt.key} {name}{' (with model fixes)' if variant != key else ''}",
+                          'description': format_files[name].description or name}
+            if variant != key:
+                properties['description'] += '; with model fixes: reactions inferred by pss-export, not in PSS'
+                if name in written.get(key, {}):
+                    properties['isBasedOn'] = {'@id': Path(written[key][name]).relative_to(folder).as_posix()}
+            entity = add_file(path, format_files[name].media_type, **properties)
+            files.append(entity)
+            if variant != key:
+                fixed.append(entity)
+    if fixed:
+        fixes_path = folder / MODEL_FIXES_FILE
+        write_tsv(fixes_path, MODEL_FIXES_COLUMNS, model_fixes_report or [])
+        files.append(add_file(fixes_path, 'text/tab-separated-values', name='model fixes applied',
+                              description='a row per fix applied to the files with model fixes',
+                              about=[{'@id': entity.id} for entity in fixed]))
+
+    software = rocrate.add(SoftwareApplication(rocrate, PSS_EXPORT_URL, properties={
+        'name': 'pss-export', 'url': PSS_EXPORT_URL, 'version': pss_export_version(),
+        'softwareVersion': pss_export_version()}))
+    # (a CreativeWork: a Dataset would be a data entity of the crate)
+    pss = rocrate.add(ContextEntity(rocrate, 'https://skm.nib.si', properties={
+        '@type': 'CreativeWork', 'name': 'PSS, the Plant Stress Signalling knowledge graph',
+        'url': 'https://skm.nib.si'}))
+    selection = adapter.requested or {'reactions': 'all'}
+    action = rocrate.add_action(software, identifier='#export', object=pss, result=files, properties={
+        'name': 'pss-export run', 'endTime': adapter.export_datetime,
+        'description': f"access: {adapter.access}; species: {adapter.species_description}"
+                       f" ({adapter.species_match}); " + '; '.join(f"{k}: {', '.join(v) if isinstance(v, list) else v}"
+                                                           for k, v in selection.items())})
+    rocrate.root_dataset['mentions'] = action
+    rocrate.metadata.write(folder)
+    return folder / CRATE_FILE

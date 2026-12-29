@@ -39,6 +39,7 @@ dependencies = [
     "click>=8.0",
     "python-dotenv>=0.19.0",
     "rich>=10.0",
+    "rocrate>=0.17",  # export_to_folder's RO-Crate
 ]
 
 [project.optional-dependencies]

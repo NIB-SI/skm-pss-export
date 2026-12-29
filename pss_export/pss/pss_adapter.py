@@ -30,10 +30,7 @@ from .. import sbgn
 
 
 from datetime import datetime, timezone
-import hashlib
 import importlib.metadata
-import json
-import os
 
 logger = logging.getLogger(__name__)
 
@@ -393,54 +390,13 @@ class PSSAdapter():
         Returns the number of entries. '''
         return faidare.create_faidare(self, filename)
 
-    def provenance(self, format_key=None, files=None, note=None):
-        ''' Where an export comes from, as a dict (JSON-ready): pss-export's version, the database (its URI, without
-        user or password), the selection (access, species, reactions or pathways asked for, nodes left out of the
-        models), the model, the model fixes applied (model_fixes_report) and the export time; with files (paths), each
-        file's name and sha256; with note (free text, e.g. that the database holds curation not yet confirmed), the
-        note. Of this adapter: for the "with model fixes" variant, call it on with_model_fixes(). '''
-        record = {
-            'pss_export_version': pss_export_version(),
-            'source': 'PSS, the Plant Stress Signalling knowledge graph (https://skm.nib.si)',
-            'database': self.connection_settings['uri'],
-            'exported': self.export_datetime,
-            'format': format_key,
-            'access': self.access,
-            'species': self.species_description,
-            'species_match': self.species_match,
-            'selection': self.requested or 'all reactions',
-            'reactions': list(self.reaction_ids),
-            'nodes_to_ignore': sorted(self.nodes_to_ignore or []),
-            'model_id': self.model_id,
-            'model_name': self.model_name,
-            'full_species_names': self.full_species_names,
-            'model_fixes': self.model_fixes_applied is not None,
-            'model_fixes_report': list(self.model_fixes_report),
-        }
-        if files:
-            record['files'] = [{'file': os.path.basename(path),
-                                'sha256': hashlib.sha256(open(path, 'rb').read()).hexdigest()}
-                               for path in files if path]
-        if note:
-            record['note'] = note
-        return record
-
-    def write_provenance(self, filename, format_key=None, files=None, note=None):
-        ''' Write provenance() as JSON; returns the record '''
-        record = self.provenance(format_key, files, note=note)
-        with open(filename, 'w', encoding='utf-8') as out:
-            json.dump(record, out, indent=2, ensure_ascii=True)
-            out.write('\n')
-        return record
-
-    def export(self, format_key, model_fixes=False, provenance=None, quiet=True, **arguments):
+    def export(self, format_key, model_fixes=False, quiet=True, **arguments):
         ''' Write a format of the registry (pss_export.formats) by its key, e.g.
         export("gene-network", edges_file="e.tsv", nodes_file="n.tsv"). The arguments are the
         format's file arguments. model_fixes: the "with model fixes" variant (the formats with
         ExportFormat.model_fixes), from with_model_fixes(); both variants come from one collection.
-        provenance: a path to write the export's provenance record to (JSON, see provenance()). quiet (the
-        default): the model fixing prints nothing (the fixes applied are in model_fixes_report and the provenance
-        record); quiet=False prints what it finds and does. '''
+        quiet (the default): the model fixing prints nothing (the fixes applied are in model_fixes_report);
+        quiet=False prints what it finds and does. Where the files come from: export_to_folder's RO-Crate. '''
         from ..formats import get_format
 
         fmt = get_format(format_key)
@@ -453,8 +409,4 @@ class PSSAdapter():
         if model_fixes and not fmt.model_fixes:
             raise ValueError(f"'{format_key}' has no variant with model fixes")
         adapter = self.with_model_fixes(quiet=quiet) if model_fixes else self
-        result = getattr(adapter, fmt.method)(**arguments)
-        if provenance:
-            adapter.write_provenance(provenance, format_key, [arguments[f.argument] for f in fmt.files
-                                                              if arguments.get(f.argument)])
-        return result
+        return getattr(adapter, fmt.method)(**arguments)

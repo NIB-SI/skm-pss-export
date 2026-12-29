@@ -80,15 +80,6 @@ def full_species_names_param(func):
         return func(*args, **kwargs)
     return wrapper
 
-def provenance_param(func):
-    @click.option("--provenance", default=None, type=click.Path(),
-                  help="Also write the export's provenance record (JSON): pss-export version, database, selection, model fixes applied, export time, and the sha256 of each file written.")
-    @functools.wraps(func)
-    def wrapper(*args, **kwargs):
-        return func(*args, **kwargs)
-    return wrapper
-
-
 def parse_species(ctx, param, value):
     ''' --species: one code, several comma-separated codes (see --species-match), or 'all' (None) '''
     if value == 'all':
@@ -139,7 +130,6 @@ def cli():
 @click.option("--pathway-groups/--no-pathway-groups", default=True, show_default=True,
               help="The pathways as groups (SBML Groups package); the species' pathway notes are written either way.")
 @full_species_names_param
-@provenance_param
 def to_sbml(neo4j_uri, neo4j_user, neo4j_password,
             model_id, model_name, model_description, model_version, creator,
             access, species, species_match, reactions,
@@ -151,8 +141,7 @@ def to_sbml(neo4j_uri, neo4j_user, neo4j_password,
             entities_table,
             kinetic_laws,
             pathway_groups,
-            full_species_names,
-            provenance):
+            full_species_names):
     """
     Export model to SBML.
     """
@@ -182,8 +171,6 @@ def to_sbml(neo4j_uri, neo4j_user, neo4j_password,
                     entities_table=entities_table,
                     kinetic_laws=kinetic_laws,
                     pathway_groups=pathway_groups)
-        if provenance:
-            adapter.write_provenance(provenance, 'sbml', [filename, entities_table])
 
         if verbose:
             click.secho("SBML export complete.", fg="green")
@@ -201,7 +188,6 @@ def to_sbml(neo4j_uri, neo4j_user, neo4j_password,
 @click.argument("filename", type=click.Path())
 @click.option("-v", "--verbose", is_flag=True, help="Enable verbose output.")
 @full_species_names_param
-@provenance_param
 def to_tabularqual(neo4j_uri, neo4j_user, neo4j_password,
             model_id, model_name, model_description, model_version, creator,
             access, species, species_match, reactions,
@@ -209,8 +195,7 @@ def to_tabularqual(neo4j_uri, neo4j_user, neo4j_password,
             nodes_to_ignore,
             filename,
             verbose,
-            full_species_names,
-            provenance
+            full_species_names
             ):
     """
     Export model to TabularQual.
@@ -237,8 +222,6 @@ def to_tabularqual(neo4j_uri, neo4j_user, neo4j_password,
         adapter.model_fixes(apply_fixes=model_fixes_apply, interactive=model_fixes_interactive)
 
     adapter.create_tabularqual(filename=filename)
-    if provenance:
-        adapter.write_provenance(provenance, 'tabularqual', [filename])
 
     click.echo(f"Wrote spreadsheet to {filename}")
 
@@ -250,12 +233,11 @@ def to_tabularqual(neo4j_uri, neo4j_user, neo4j_password,
 @click.argument("filename", type=click.Path())
 @click.option("--nodes-file", default=None, type=click.Path(), help="Also write the node file (TSV): per species its name, PSS node, form, compartment and genes.")
 @full_species_names_param
-@provenance_param
 def to_boolnet(neo4j_uri, neo4j_user, neo4j_password,
                access, species, species_match, reactions,
                model_fixes_identify, model_fixes_apply, model_fixes_interactive,
                nodes_to_ignore,
-               filename, nodes_file, full_species_names, provenance):
+               filename, nodes_file, full_species_names):
     """
     Export the Boolean model in the BoolNet format (the TabularQual model's rules).
     """
@@ -265,8 +247,6 @@ def to_boolnet(neo4j_uri, neo4j_user, neo4j_password,
     if model_fixes_identify:
         adapter.model_fixes(apply_fixes=model_fixes_apply, interactive=model_fixes_interactive)
     n = adapter.create_boolnet(filename, nodes_file)
-    if provenance:
-        adapter.write_provenance(provenance, 'boolnet', [filename, nodes_file])
     click.echo(f"Wrote {n} rules to {filename}" + (f", nodes to {nodes_file}" if nodes_file else ""))
 
 
@@ -277,13 +257,12 @@ def to_boolnet(neo4j_uri, neo4j_user, neo4j_password,
 @modelfixing_common_params
 @click.argument("filename", type=click.Path())
 @click.option("--newt", is_flag=True, help="The Newt variant: with Newt's custom properties and colours.")
-@provenance_param
 def to_sbgn(neo4j_uri, neo4j_user, neo4j_password,
             model_id, model_name, model_description, model_version, creator,
             access, species, species_match, reactions,
             model_fixes_identify, model_fixes_apply, model_fixes_interactive,
             nodes_to_ignore,
-            filename, newt, provenance):
+            filename, newt):
     """
     Export the model reactions to SBGN-ML (Process Description), laid out with Graphviz.
     """
@@ -294,8 +273,6 @@ def to_sbgn(neo4j_uri, neo4j_user, neo4j_password,
     if model_fixes_identify:
         adapter.model_fixes(apply_fixes=model_fixes_apply, interactive=model_fixes_interactive)
     n = adapter.create_sbgn_newt(filename) if newt else adapter.create_sbgn(filename)
-    if provenance:
-        adapter.write_provenance(provenance, 'sbgn-newt' if newt else 'sbgn', [filename])
     click.echo(f"Wrote {n} reactions to {filename}")
 
 

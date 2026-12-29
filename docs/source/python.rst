@@ -111,30 +111,6 @@ The models also come "with model fixes", which connect the parts PSS leaves disc
 See :doc:`model_fixes`.
 
 
-.. _provenance:
-
-Provenance
-==========
-
-``export(..., provenance="model.json")`` (on the command line, the model commands' ``--provenance``)
-also writes where the export comes from, as JSON: the pss-export version, the database (its URI, without
-user or password), the export time (UTC), the selection (access, species, the reactions or pathways asked
-for, and the reactions collected), the nodes left out of the models, the model's id and name, the model
-fixes applied (``model_fixes_report``, see :doc:`model_fixes`), and the name and sha256 of each file
-written. :meth:`~pss_export.pss.pss_adapter.PSSAdapter.provenance` returns the same as a dict.
-
-.. code-block:: python
-
-   adapter.export("tabularqual", filename="model.xlsx", model_fixes=True, provenance="model.json")
-
-.. code-block:: bash
-
-   pss-export to-tabularqual model.xlsx --provenance model.json
-
-A note (free text, e.g. that the database holds curation not yet confirmed) goes into the record with
-``write_provenance(..., note=...)`` or ``provenance(..., note=...)``.
-
-
 .. _export-to-folder:
 
 Several formats in one call
@@ -142,9 +118,8 @@ Several formats in one call
 
 :func:`~pss_export.folder.export_to_folder` collects a selection and writes formats of it into a folder,
 under the file names of the SKM web app's downloads (``<format>/<file>.<ext>``, the "with model fixes"
-variant as ``<format>/<file>-with-model-fixes.<ext>``, the gene network in a folder per species), with a
-provenance record per format (``<format>/provenance.json``). As for the web app's downloads, the networks
-keep every node (:ref:`nodes-to-ignore` is for the models only).
+variant as ``<format>/<file>-with-model-fixes.<ext>``, the gene network in a folder per species). As for the
+web app's downloads, the networks keep every node (:ref:`nodes-to-ignore` is for the models only).
 
 .. code-block:: python
 
@@ -157,6 +132,21 @@ keep every node (:ref:`nodes-to-ignore` is for the models only).
    export_to_folder("pss/all", ["interaction-network"])
 
 ``model_fixes=(False, True)`` writes both variants of the models. It returns the paths written, by format.
+
+.. _provenance:
+
+Where the files come from: an `RO-Crate <https://www.researchobject.org/ro-crate/>`_ (schema.org JSON-LD,
+``ro-crate-metadata.json`` in the folder, made with :func:`~pss_export.folder.write_crate`):
+
+- the folder: the model's name, version (``model_version``) and description with the ``note`` (e.g. that the
+  database holds curation not yet confirmed), the license (CC BY-NC 4.0), the export time;
+- each file: media type, size, sha256; a "with model fixes" file is based on its plain variant;
+- the model fixes applied, as ``model-fixes.tsv`` (a row per fix: type, reaction added or changed, node, what
+  changed), when a "with model fixes" file was written;
+- the export: pss-export and its version, PSS, the selection (access, species, the reactions or pathways asked
+  for).
+
+One call per folder: a later call into the same folder replaces the crate. ``crate=False`` writes none.
 
 Which collection each format is made from is in the registry:
 :meth:`~pss_export.formats.ExportFormat.collect_options` (the models leave out the nodes to ignore, the networks keep
@@ -177,6 +167,7 @@ warnings) through :mod:`logging`, under the logger ``pss_export``. To see it:
 
    logging.basicConfig(level=logging.INFO)
 
-The model fixing is quiet too: the fixes applied are in ``model_fixes_report`` and the provenance record;
+The model fixing is quiet too: the fixes applied are in ``model_fixes_report`` and the RO-Crate's
+``model-fixes.tsv``;
 ``quiet=False`` prints what it finds (see :doc:`model_fixes`). The ``pss-export`` command shows the log on
 the standard error.

@@ -4,8 +4,8 @@ Versions are tagged `v<version>` (e.g. `v0.2.0`); the SKM web app pins a tag.
 
 ## Unreleased
 
-Boolean rules (the models' content changes), full species names as an option, BoolNet's node file extended, provenance
-records and the model fixes as data.
+Boolean rules (the models' content changes), full species names as an option, BoolNet's node file extended, an RO-Crate
+for exports into a folder, shared export code and logging.
 
 - **Boolean rules** (#38): the product of a transcriptional/translational repression without an activation is made
   from its gene, which is there: it is on while none of its inhibitors are (`SOD = !miR398b`), instead of keeping its
@@ -17,31 +17,31 @@ records and the model fixes as data.
   `PSSAdapter(full_species_names=True)` (`--full-species-names` on `to-sbml`, `to-tabularqual`, `to-boolnet`) names
   each species by its node's display label, form and compartment, e.g. `PP2C (protein_active, cytoplasm)`, unique in
   the model (the id added where two nodes share a label). By default the name is the label, as before (145 names
-  repeated in the public Arabidopsis SBML with model fixes). In the provenance record.
+  repeated in the public Arabidopsis SBML with model fixes).
 - **BoolNet's node file** is a fuller table of the species: a row per species with its name, PSS node, functional
   cluster id, type, form, compartment, whether it is an input, the reactions of its rule, a complex's components, and
   its genes (as the networks' node files). Its columns changed: `name` is the species' name (the label, or the full
   name), the PSS node is `node` (was `name`), `location` is `compartment`; new columns. (The TabularQual export has the
   same information as annotations in its `Species` sheet.)
-- **Provenance**: `export(..., provenance=path)`, `PSSAdapter.provenance()` and the model commands' `--provenance`
-  write a JSON record of an export: pss-export version, database URI, export time, selection, nodes left out,
-  model id and name, model fixes applied, and each file's sha256.
 - **Several formats in one call**: `pss_export.export_to_folder(folder, formats, reactions=..., species=...,
   model_fixes=..., note=...)` collects a selection and writes the formats into a folder under the web app's download
-  names (`tabularqual/model-with-model-fixes.xlsx`, `interaction-network/edges.tsv`, ...), with a provenance record
-  per format. `pss_export.folder.write_format(adapter, folder, format_key, ...)` writes one format of a collection
+  names (`tabularqual/model-with-model-fixes.xlsx`, `interaction-network/edges.tsv`, ...).
+  Where the files come from is an [RO-Crate](https://www.researchobject.org/ro-crate/) in the folder
+  (`ro-crate-metadata.json`, made with the `rocrate` library, a new dependency; `write_crate`): the folder (model
+  name, `model_version`, description with the `note`, license, export time), each file (media type, size, sha256; a
+  "with model fixes" file based on its plain variant), the model fixes applied (`model-fixes.tsv`), and the export
+  (pss-export and its version, PSS, the selection). `pss_export.folder.write_format(adapter, folder, format_key, ...)` writes one format of a collection
   into that layout, and `file_path` / `format_paths` give its paths: the web app shares them.
 - **Which collection a format is made from** is in the registry: `ExportFormat.collect_options(nodes_to_ignore)`
   (the models leave out the nodes to ignore, the networks keep every node); `export_to_folder` follows it (one
   collection per set of options; with `nodes_to_ignore=None`, one for all). `scripts/export_pss.py` uses
   `export_to_folder` (the gene network moves to `gene-network/ath/` in `pss/` when it is next remade).
-  Provenance records take a `note`.
 - **No printing**: pss-export reports through `logging` (logger `pss_export`, with a `NullHandler`: silent unless the
   application configures logging) instead of `print`; the `pss-export` command shows the log on stderr (the counts
   were printed on stdout). `export(..., model_fixes=True)` and `with_model_fixes()` are quiet by default
   (`quiet=False` prints the fixing); `model_fixes()` still prints unless `quiet=True`.
 - **Model fixes as data**: `PSSAdapter.model_fixes_report`, a row per fix applied (type, reaction added or changed,
-  node, what changed); also in the provenance record. `quiet` (`export`, `with_model_fixes`, `model_fixes`) prints
+  node, what changed); `export_to_folder` writes it as `model-fixes.tsv`. `quiet` (`export`, `with_model_fixes`, `model_fixes`) prints
   nothing while fixing; the fixing printed through a module-level rich console before, which callers couldn't silence
   (in Jupyter, not even by redirecting stdout).
 - **Model fixes, compartments**: a deactivation's product is no longer a source to transport from. A protein
@@ -50,7 +50,7 @@ records and the model fixes as data.
   (with a nuclear dephosphorylation of AREB/ABF, `AREB/ABF (inactive, cytoplasm)` followed the nucleus' pool, and
   nothing downstream responded to ABA). In the public Arabidopsis model with that reaction, AREB/ABF's inactive form
   is now transported from the cytoplasm to the nucleus instead; no other fix changes.
-- The export time (model notes, TabularQual `Created`, provenance) is in UTC (`2026-12-24T21:26:10Z`; was local
+- The export time (model notes, TabularQual `Created`, the RO-Crate) is in UTC (`2026-12-24T21:26:10Z`; was local
   time without a time zone); TabularQual's `Modified` is the export time too (was the time of writing).
 
 ## 0.5.0 (2026-12-24)

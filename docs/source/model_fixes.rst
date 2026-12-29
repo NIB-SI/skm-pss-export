@@ -51,7 +51,7 @@ and what changed), in ``PSSAdapter.model_fixes_report`` of the fixed copy, e.g. 
 With ``quiet=False`` they print what they find and do as they go, as ``model_fixes()`` (in place, also
 interactive) does unless ``quiet=True``.
 
-They are in the :ref:`provenance record <provenance>` of an export with model fixes too.
+``export_to_folder`` writes them as ``model-fixes.tsv``, listed in its :ref:`RO-Crate <provenance>`.
 
 On the command line (the model commands, see :doc:`cli`), ``--model-fixes-identify`` lists the
 fixes, and with ``--model-fixes-apply`` they are applied before the model is written:

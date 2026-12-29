@@ -12,8 +12,12 @@ from pss_export.folder import export_to_folder, file_path
 
 
 class FakeAdapter:
-    """ Records how it was collected; export writes each file argument; provenance as PSSAdapter writes it """
+    """ Records how it was collected; export writes each file argument; the details write_crate reads """
     made = []
+
+    model_name, model_description, model_version = 'PSS (test)', 'A test.', None
+    export_datetime, access, species_description, species_match = '2026-12-29T00:00:00Z', 'public', 'all', 'any'
+    requested, model_fixes_report = {}, []
 
     def __init__(self, **options):
         self.options, self.collected, self.fixed = options, None, False
@@ -33,11 +37,6 @@ class FakeAdapter:
             with open(path, 'w') as out:
                 out.write(f"{format_key} {model_fixes}\n")
 
-    def write_provenance(self, filename, format_key=None, files=None, note=None):
-        record = {'format': format_key, 'model_fixes': self.fixed, 'files': [str(f) for f in files], 'note': note}
-        with open(filename, 'w') as out:
-            json.dump(record, out)
-
 
 @pytest.fixture
 def fake(monkeypatch):
@@ -54,12 +53,14 @@ class TestExportToFolder:
                                    neo4j_uri='bolt://x')
         assert sorted(written) == ['interaction-network', 'tabularqual', 'tabularqual-with-model-fixes']
         assert written['tabularqual-with-model-fixes']['model'] == tmp_path / 'tabularqual' / 'model-with-model-fixes.xlsx'
-        assert list(written['tabularqual']) == ['model', 'provenance']
+        assert list(written['tabularqual']) == ['model']
         assert written['interaction-network']['edges'] == tmp_path / 'interaction-network' / 'edges.tsv'
         for paths in written.values():
             assert all(p.exists() for p in paths.values())
-        record = json.loads((tmp_path / 'tabularqual' / 'provenance-with-model-fixes.json').read_text())
-        assert record['model_fixes'] is True and record['note'] == 'provisional' and len(record['files']) == 1
+        graph = {e['@id']: e for e in json.loads((tmp_path / 'ro-crate-metadata.json').read_text())['@graph']}
+        assert graph['./']['description'] == 'A test. provisional'
+        assert graph['tabularqual/model-with-model-fixes.xlsx']['isBasedOn'] == {'@id': 'tabularqual/model.xlsx'}
+        assert 'model-fixes.tsv' in graph and 'interaction-network/edges.tsv' in graph
 
     def test_networks_keep_every_node(self, fake, tmp_path):
         """ one collection for the models, one (nodes_to_ignore=None) for the networks (ExportFormat.collect_options) """
@@ -76,9 +77,9 @@ class TestExportToFolder:
         assert len(fake.made) == 1 and fake.made[0].collected['nodes_to_ignore'] is None
 
     def test_gene_network_in_species_folder(self, fake, tmp_path):
-        written = export_to_folder(tmp_path, ['gene-network'], species='stu', provenance=False)
+        written = export_to_folder(tmp_path, ['gene-network'], species='stu', crate=False)
         assert written['gene-network']['edges'] == tmp_path / 'gene-network' / 'stu' / 'edges.tsv'
-        assert 'provenance' not in written['gene-network']
+        assert not (tmp_path / 'ro-crate-metadata.json').exists()
 
     def test_unknown_format(self, fake, tmp_path):
         with pytest.raises(ValueError, match='unknown format'):

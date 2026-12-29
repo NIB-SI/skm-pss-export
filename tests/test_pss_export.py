@@ -1213,7 +1213,7 @@ class TestSpeciesNames:
 
 
 class TestBooleanModelFiles:
-    """BoolNet's node file, the TabularQual export (one file) and the provenance record (no database)"""
+    """BoolNet's node file, the TabularQual export (one file) and the RO-Crate (no database)"""
 
     def _adapter(self, fake_collector, **options):
         activation = ec.Reaction("rx00001", rdef.reaction_types.PROTEIN_ACTIVATION, {"reaction_effect": "activation"})
@@ -1257,15 +1257,25 @@ class TestBooleanModelFiles:
         assert (abf["input"], abf["reactions"], abf["genes"]) == ("False", "rx00001", "AT1G45249|AT1G49720")
         assert rows["s_SNRK2_cyt_pa"]["input"] == "True"
 
-    def test_provenance(self, fake_collector, tmp_path):
-        import json
-        adapter = self._adapter(fake_collector)
-        model = tmp_path / "model.bnet"
-        adapter.export("boolnet", filename=str(model), provenance=str(tmp_path / "model.json"))
-        record = json.loads((tmp_path / "model.json").read_text())
-        assert record["database"] == "bolt://x:7687" and "secret" not in json.dumps(record)
-        assert record["format"] == "boolnet" and record["reactions"] == ["rx00001"]
-        assert record["model_fixes"] is False and record["model_fixes_report"] == []
-        assert record["files"] == [{"file": "model.bnet",
-                                    "sha256": __import__("hashlib").sha256(model.read_bytes()).hexdigest()}]
-        assert record["exported"].endswith("Z")
+    def test_crate(self, fake_collector, tmp_path):
+        """ export_to_folder's RO-Crate: the folder, each file (sha256, the variant it is based on), the model fixes,
+        the export run; no database URI or credentials """
+        import hashlib, json
+        from pss_export import export_to_folder
+        self._adapter(fake_collector)       # the fake collection
+        export_to_folder(tmp_path, ["boolnet"], model_fixes=(False, True), note="Provisional.", model_version="v9",
+                         neo4j_uri="bolt://x:7687", neo4j_user="u", neo4j_password="secret")
+        text = (tmp_path / "ro-crate-metadata.json").read_text()
+        assert "secret" not in text and "bolt://" not in text
+        graph = {e["@id"]: e for e in json.loads(text)["@graph"]}
+        root = graph["./"]
+        assert root["version"] == "v9" and root["description"].endswith("Provisional.")
+        assert root["license"] == {"@id": "https://creativecommons.org/licenses/by-nc/4.0/"}
+        model = graph["boolnet/model.bnet"]
+        assert model["sha256"] == hashlib.sha256((tmp_path / "boolnet" / "model.bnet").read_bytes()).hexdigest()
+        assert graph["boolnet/model-with-model-fixes.bnet"]["isBasedOn"] == {"@id": "boolnet/model.bnet"}
+        assert {"@id": "boolnet/model-with-model-fixes.bnet"} in graph["model-fixes.tsv"]["about"]
+        assert (tmp_path / "model-fixes.tsv").read_text().startswith("fix_type\treaction_id")
+        run = graph["#export"]
+        assert run["@type"] == "CreateAction" and run["endTime"].endswith("Z") and "rx00001" not in run["description"]
+        assert graph[run["instrument"]["@id"]]["name"] == "pss-export"
