@@ -158,7 +158,7 @@ collection and each species' gene network (:func:`~pss_export.folder.write_forma
    write_crate("pss/live", [(adapter, written), (adapter_ath, {"gene-network": paths_ath})], note="...")
 
 ``root`` (in ``write_crate`` and ``export_to_folder``) adds properties to the folder, e.g. who publishes it; a
-dict with ``@id`` and more becomes an entity of its own. They replace pss-export's own (name, description,
+dict with ``@id`` and more becomes an entity of its own, also within one (a publisher's ``contactPoint``). They replace pss-export's own (name, description,
 version, license, date, note), not the list of files or the export runs:
 
 .. code-block:: python

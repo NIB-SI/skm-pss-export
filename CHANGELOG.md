@@ -6,7 +6,7 @@ Versions are tagged `v<version>` (e.g. `v0.2.0`); the SKM web app pins a tag.
 
 - **RO-Crate, more about the folder**: `write_crate(..., root=...)` and `export_to_folder(..., root=...)` add
   schema.org properties to the crate's root, e.g. its publisher, citation, keywords, `isPartOf`; a dict with `@id`
-  and more becomes an entity of its own. They replace pss-export's own (name, description, version, license,
+  and more becomes an entity of its own, also within such an entity (e.g. a publisher's `contactPoint`). They replace pss-export's own (name, description, version, license,
   `datePublished`, the note), not `@id`, `@type`, `hasPart` or `mentions` (`ValueError`). A crate with one file has
   `hasPart` as a single value (no singleton array).
 

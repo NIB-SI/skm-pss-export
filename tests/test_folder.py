@@ -210,7 +210,8 @@ class TestWriteCrate:
         from pss_export.folder import write_crate, write_format
         from rocrate.rocrate import ROCrate
         one = FakeAdapter()
-        nib = {'@id': 'https://ror.org/03s5t0r17', '@type': 'Organization', 'name': 'National Institute of Biology'}
+        nib = {'@id': 'https://ror.org/03s5t0r17', '@type': 'Organization', 'name': 'National Institute of Biology',
+               'contactPoint': {'@id': '#contact', '@type': 'ContactPoint', 'contactType': 'data'}}
         root = {'publisher': nib, 'keywords': ['plant stress', 'signalling'], 'isPartOf': {'@id': 'https://skm.nib.si/#pss'},
                 'citation': [{'@id': 'https://doi.org/10.1093/nar/gkae1063', '@type': 'ScholarlyArticle', 'name': 'SKM'}],
                 'license': {'@id': 'https://creativecommons.org/licenses/by-nc/4.0/', '@type': 'CreativeWork',
@@ -221,6 +222,8 @@ class TestWriteCrate:
         folder = graph['./']
         assert folder['publisher'] == {'@id': 'https://ror.org/03s5t0r17'}
         assert graph['https://ror.org/03s5t0r17']['name'] == 'National Institute of Biology'
+        assert graph['https://ror.org/03s5t0r17']['contactPoint'] == {'@id': '#contact'}     # nested: flat too
+        assert graph['#contact']['@type'] == 'ContactPoint'
         assert folder['citation'] == {'@id': 'https://doi.org/10.1093/nar/gkae1063'}       # no singleton arrays
         assert folder['keywords'] == ['plant stress', 'signalling'] and folder['name'] == 'PSS 2026.12'
         assert graph['https://creativecommons.org/licenses/by-nc/4.0/']['name'].endswith('by agreement')

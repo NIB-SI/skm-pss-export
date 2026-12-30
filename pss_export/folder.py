@@ -171,7 +171,8 @@ def write_crate(folder, runs, note=None, root=None):
     added as given; they replace pss-export's own (name, description, version, license, datePublished, the note), but
     not the crate's structure (ROOT_STRUCTURE: @id, @type, hasPart, mentions). A dict with '@id' and other properties
     (alone or in a list), e.g. {'@id': 'https://ror.org/03s5t0r17', '@type': 'Organization', 'name': 'NIB'}, is added
-    as an entity of its own and referenced by its '@id'. '''
+    as an entity of its own and referenced by its '@id', also within such an entity (e.g. the publisher's
+    contactPoint). '''
     if not runs:
         raise ValueError("no files to describe: give a run per collection")
     root = dict(root or {})
@@ -249,14 +250,15 @@ def write_crate(folder, runs, note=None, root=None):
     rocrate.root_dataset['hasPart'] = single(rocrate.root_dataset['hasPart'])
 
     def entity(value):
-        ''' a dict with '@id' and more: an entity of its own, referenced '''
+        ''' a dict with '@id' and more: an entity of its own, referenced; also within an entity's properties '''
         if isinstance(value, list):
-            return [entity(v) for v in value]
+            return single([entity(v) for v in value])
         if isinstance(value, dict) and '@id' in value and len(value) > 1:
-            rocrate.add(ContextEntity(rocrate, value['@id'], properties={k: v for k, v in value.items() if k != '@id'}))
+            rocrate.add(ContextEntity(rocrate, value['@id'], properties={
+                k: entity(v) for k, v in value.items() if k != '@id'}))
             return {'@id': value['@id']}
         return value
     for key, value in root.items():
-        rocrate.root_dataset[key] = single(entity(value))
+        rocrate.root_dataset[key] = entity(value)
     rocrate.metadata.write(folder)
     return folder / CRATE_FILE
