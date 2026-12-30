@@ -37,6 +37,12 @@ for exports into a folder, shared export code and logging.
   (the models leave out the nodes to ignore, the networks keep every node); `export_to_folder` follows it (one
   collection per set of options; with `nodes_to_ignore=None`, one for all). `scripts/export_pss.py` uses
   `export_to_folder` (the gene network moves to `gene-network/ath/` in `pss/` when it is next remade).
+- **The same ids and links in every format** (#28): a compartment's id is its PSS name with `_` for spaces
+  (`endoplasmic_reticulum`, `cytoplasm`) in SBML, SBGN-ML, TabularQual and BoolNet's node file (`entity_classes.
+  compartment_id`; the SBML and SBGN-ML ids were short codes, `c_er`, `c_cyt`; TabularQual had the PSS name with
+  spaces, which isn't an SBML id: tabularqual rewrote it with a warning per species). AraCyc annotations in
+  TabularQual are the PMN link, as in SBML (`Annotation.reference`; the `aracyc:` CURIE became an identifiers.org URL
+  that doesn't resolve). Species ids keep their short codes (`s_ABAGE_er_m`).
 - **No printing**: pss-export reports through `logging` (logger `pss_export`, with a `NullHandler`: silent unless the
   application configures logging) instead of `print`; the `pss-export` command shows the log on stderr (the counts
   were printed on stdout). `export(..., model_fixes=True)` and `with_model_fixes()` are quiet by default

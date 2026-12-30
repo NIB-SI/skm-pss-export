@@ -799,11 +799,11 @@ class TestSBMLExport:
             return [cv.getResourceURI(i) for cv in c.getCVTerms()
                     if cv.getBiologicalQualifierType() == libsbml.BQB_IS_PART_OF for i in range(cv.getNumResources())]
 
-        assert part_of("c_nucl") == ["#metaid_c_nuc"]
-        assert part_of("c_nuc") == ["#metaid_c_cyt"]
-        assert part_of("c_ap") == ["#metaid_c_x"]
-        assert part_of("c_cyt") == [] and part_of("c_x") == []
-        assert model.getCompartment("c_x").getMetaId() == "metaid_c_x"
+        assert part_of("nucleolus") == ["#metaid_nucleus"]
+        assert part_of("nucleus") == ["#metaid_cytoplasm"]
+        assert part_of("apoplast") == ["#metaid_extracellular"]
+        assert part_of("cytoplasm") == [] and part_of("extracellular") == []
+        assert model.getCompartment("extracellular").getMetaId() == "metaid_extracellular"
 
     def test_consistent_and_deterministic(self, adapter):
         import libsbml
@@ -1283,3 +1283,10 @@ class TestBooleanModelFiles:
         values = {graph[o["@id"]]["name"]: graph[o["@id"]]["value"] for o in run["object"]
                   if graph[o["@id"]]["@type"] == "PropertyValue"}
         assert values["species_match"] == "any" and "reactions" not in values  # all reactions: none asked for
+
+
+def test_compartment_ids_shared():
+    ''' a compartment's id is the same in every format: its name as an SBML SId (#28) '''
+    from pss_export.entity_classes import compartment_id
+    assert compartment_id('endoplasmic reticulum') == 'endoplasmic_reticulum'
+    assert compartment_id('cytoplasm') == 'cytoplasm'

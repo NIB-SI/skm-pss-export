@@ -386,6 +386,12 @@ class SpeciesReference():
 #  Naming/identifier functions
 #-------------------------------------
 
+def compartment_id(compartment):
+    ''' A compartment's id, the same in every format (SBML, SBGN-ML, TabularQual, BoolNet's node file): its PSS name
+    with anything but letters, digits and _ as _, e.g. endoplasmic_reticulum (an SBML SId) '''
+    return re.sub('[^0-9a-zA-Z_]', '_', compartment)
+
+
 class IDTracker:
     """ A class to track and create IDs for species, species_types, and reactions,
     to ensure unique IDs are generated for each.
@@ -604,16 +610,8 @@ class IDTracker:
         return re.sub('[^0-9a-zA-Z_]+', '', name)
 
     def create_compartment_id(self, compartment):
-        ''' Make a unique, short compartment id
-        '''
-
-        id_ = f"c_{pss_export_config.compartment_to_short[compartment]}"
-
-        # make sure ID does not exist in self.compartment_ids
-        while id_ in self.compartment_ids.values():
-            id_ += '_1'
-
-        return id_
+        ''' The compartment's id in every format (compartment_id) '''
+        return compartment_id(compartment)
 
 
 #---------------------

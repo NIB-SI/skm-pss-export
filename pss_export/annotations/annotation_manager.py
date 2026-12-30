@@ -14,8 +14,8 @@ IDENTIFIERS_ORG = "http://identifiers.org"
 class Annotation:
     """A database reference of a node, with its qualifier, the same for all formats.
 
-    Each format writes it in its own way, e.g. TabularQual as
-    (qualifier, curie), SBML as an RDF CV term with the url.
+    Each format writes it in its own way: SBML and SBGN-ML as an RDF resource (url), TabularQual as
+    (qualifier, reference).
     """
     namespace: str      # "bqbiol" or "bqmodel"
     qualifier: str      # e.g. "is", "isVersionOf"
@@ -32,6 +32,12 @@ class Annotation:
         if self.url_template:
             return self.url_template.format(id=self.local_id)
         return f"{IDENTIFIERS_ORG}/{self.curie}"
+
+    @property
+    def reference(self) -> str:
+        ''' The reference for formats that take CURIEs (TabularQual): the CURIE for databases with an identifiers.org
+        namespace, the url (the same link as SBML's) for the others, e.g. AraCyc's PMN page '''
+        return self.url if self.url_template else self.curie
 
 
 class AnnotationManager:

@@ -153,3 +153,12 @@ def test_model_id_and_name_given():
     assert (adapter.model_id, adapter.model_name) == ('pss', 'PSS (Plant Stress Signalling)')
     adapter.model_name = 'Other'
     assert adapter.model_name == 'Other'
+
+
+def test_reference_is_the_url_without_identifiers_org_namespace():
+    ''' TabularQual's reference: the CURIE, or the url (SBML's link) for databases without an identifiers.org
+    namespace (#28) '''
+    (aracyc,), _ = annotation_manager.process_node(['aracyc:HOMO-CYS'])
+    (kegg,), _ = annotation_manager.process_node(['kegg:C00155'])
+    assert aracyc.reference == aracyc.url == 'https://pmn.plantcyc.org/ARA/new-image?object=HOMO-CYS'
+    assert kegg.reference == 'kegg:C00155' and kegg.url == 'http://identifiers.org/kegg:C00155'

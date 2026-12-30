@@ -13,7 +13,11 @@ label, form and compartment, e.g. ``ABA (metabolite, cytoplasm)``, ``PP2C (prote
 
 Each species' annotations (its functional cluster as ``is skm:…``, its genes as ``hasVersion``, a complex's
 components as ``hasPart``) are in the ``Species`` sheet; the :doc:`BoolNet <boolnet>` export's node file has them
-as a table.
+as a table. AraCyc ids, which have no identifiers.org namespace, are PMN links (as in the SBML model; see
+:doc:`../annotations`).
+
+The ``Compartment`` column has the compartment's id, the same in every format: its PSS name with ``_`` for
+spaces, e.g. ``endoplasmic_reticulum`` (a valid SBML id).
 
 
 Boolean rules
