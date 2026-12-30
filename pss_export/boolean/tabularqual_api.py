@@ -37,7 +37,7 @@ def tabularqual_annotations(annotated):
     ''' (qualifier, curie) pairs for TabularQual (its qualifiers are all bqbiol), and the links that could not be
     used '''
     annotations, skipped_links = annotated
-    return [(a.qualifier, a.curie) for a in annotations], skipped_links
+    return [(a.qualifier, a.reference) for a in annotations], skipped_links
 
 #-------------------------------------
 # TabularQual
@@ -174,7 +174,7 @@ class TabularQual(IDTracker):
         tabqual_species = TabularQualSpecies(
             species_id=species_id,
             name=species.label,     # until create_transitions() names the species
-            compartment=species.compartment,
+            compartment=self.tabularqual_compartment(species.compartment),
             constant=species.constant,
             initial_level=None,
             max_level=None,
@@ -191,6 +191,13 @@ class TabularQual(IDTracker):
 
 
         return species_id
+
+    def tabularqual_compartment(self, compartment):
+        ''' The compartment's id (IDTracker.get_compartment_id: the same as SBML's) '''
+        id_, known = self.get_compartment_id(compartment)
+        if not known:
+            self.set_compartment_id(compartment, id_)
+        return id_
 
 
     def add_reaction(self, reaction):
@@ -265,7 +272,7 @@ class TabularQual(IDTracker):
             row = {'id': species_id, 'name': self.species_dict[species_id].name,
                    'display_label': node.display_label, 'node': name,
                    'functional_cluster': node.functional_cluster_id, 'node_type': node.type,
-                   'form': form, 'compartment': compartment, 'input': species_id not in self.rules_rx,
+                   'form': form, 'compartment': self.compartment_ids.get(compartment, compartment), 'input': species_id not in self.rules_rx,
                    'reactions': self.rules_rx.get(species_id, []), 'components': node.components}
             if genes == ['genes']:
                 row['genes'] = node.genes(species_codes(self.pss_adapter.species)[0])

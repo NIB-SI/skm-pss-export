@@ -97,15 +97,15 @@ def test_glyphs_and_arcs(tmp_path):
 def test_compartments(tmp_path):
     m = write(tmp_path, TRANSCRIPTION)
     glyphs = {g.get("id"): g for g in m.findall("s:glyph", NS)}
-    assert glyphs["s_MYC2_nuc_pa"].get("compartmentRef") == "c_nuc"
-    assert glyphs["c_nuc"].get("compartmentRef") == "c_cyt"
+    assert glyphs["s_MYC2_nuc_pa"].get("compartmentRef") == "nucleus"
+    assert glyphs["nucleus"].get("compartmentRef") == "cytoplasm"
     assert glyphs["rx00001"].get("compartmentRef") is None          # processes are in no compartment
 
     def box(g):
         return [float(g.find("s:bbox", NS).get(k)) for k in "xywh"]
 
     x, y, w, h = box(glyphs["s_MYC2_nuc_pa"])
-    cx, cy, cw, ch = box(glyphs["c_nuc"])
+    cx, cy, cw, ch = box(glyphs["nucleus"])
     assert cx <= x and cy <= y and x + w <= cx + cw and y + h <= cy + ch
 
 

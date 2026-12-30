@@ -7,7 +7,8 @@ PSS external links are identifiers.org CURIEs, in the case each database require
 them as they are: the annotations (SBML CV terms, TabularQual, SBGN-ML) are
 ``https://identifiers.org/<CURIE>``, with the qualifiers in
 :source:`pss_export/annotations/annotation_registry.yaml`; databases without an identifiers.org
-namespace have their own URL there (``aracyc``: PMN). ``skm:`` (reactions and functional clusters)
+namespace have their own URL there (``aracyc``: PMN), the same in every format (TabularQual, which takes
+CURIEs, gets that URL in their place). ``skm:`` (reactions and functional clusters)
 is an identifiers.org namespace too. PSS-internal links (``invented:``, ``other:``,
 ``conceptual:``) are no annotations.
 

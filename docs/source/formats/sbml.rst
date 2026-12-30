@@ -43,9 +43,12 @@ the notes are written either way.
 Compartments
 ============
 
+A compartment's id is its PSS name with ``_`` for spaces (``endoplasmic_reticulum``), the same in
+every format; its name is the PSS name.
+
 SBML Level 3 has no compartment containment (Level 2's ``outside`` attribute was removed). The
 export records it as a ``bqbiol:isPartOf`` annotation pointing to the containing compartment's
-metaid (e.g. ``#metaid_c_cyt``), set in ``compartment_part_of`` in
+metaid (e.g. ``#metaid_cytoplasm``), set in ``compartment_part_of`` in
 :source:`pss_export/pss/pss_export_config.yaml`: the organelles are part of the cytoplasm, the
 nucleolus of the nucleus, the apoplast of extracellular; cytoplasm and extracellular are part of no
 other. A containing compartment is added to the model with the one it contains.

@@ -45,11 +45,11 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install .[docs,dev]
+          pip install .[docs,dev,model-fixing]
 
-      - name: Test the docs against the code
-        # the docs tests and the CLI tests: no database needed
-        run: pytest tests/test_docs.py tests/test_cli.py tests/test_boolnet.py -q
+      - name: Run the tests that need no database
+        # all but the ones against Neo4j (the docs tests check the docs against the code)
+        run: pytest tests -q --ignore=tests/test_integration.py --ignore=tests/test_graph_queries.py
 
       - name: Build documentation
         run: |

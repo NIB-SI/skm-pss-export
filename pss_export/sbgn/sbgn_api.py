@@ -32,7 +32,7 @@ from collections import defaultdict
 from xml.etree import ElementTree as ET
 
 from ..annotations.annotation_manager import node_annotations, reaction_annotations
-from ..entity_classes import IDTracker
+from ..entity_classes import IDTracker, compartment_id
 from ..pss.config import pss_export_config
 from ..pss.pss_reaction_definitions import participant_roles, reaction_classes
 from ..utils import MODEL_FIXES_NOTE
@@ -183,7 +183,7 @@ class SBGN(IDTracker):
         if name not in self.compartments:
             parent = PARENT_COMPARTMENT.get(name)
             parent_id = self.compartment(parent) if parent else None
-            id_ = f"c_{pss_export_config.compartment_to_short[name]}"
+            id_ = compartment_id(name)
             self.compartments[name] = id_
             self.glyphs[id_] = {'class': 'compartment', 'label': name, 'compartment': parent_id, 'name': name}
         return self.compartments[name]
