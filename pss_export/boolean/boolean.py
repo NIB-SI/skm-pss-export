@@ -4,7 +4,9 @@
 The Boolean rules of the TabularQual and BoolNet models, made from the PSS reactions.
 
 A species that reactions change has one rule: (any activation) and (no inhibition). A species
-without activations keeps its own value until it is inhibited. Binding partners are not consumed
+without activations keeps its own value until it is inhibited, unless a transcriptional/translational
+repression makes it: its gene is taken as present, so it is made while none of its inhibitors are on
+(``SOD = !miR398b``, not ``SOD = SOD & !miR398b``, which never makes SOD again once it is gone). Binding partners are not consumed
 (as in CaSQ); a binding inhibition switches each partner off by the others. A process is no input of
 its own rule. The species in a rule are sorted, so that the same reactions always give the same
 rule (see tests/test_boolean_rules.py).
@@ -22,6 +24,11 @@ and return a dict of the species the reaction sets and their rule,
 :func:`~pss_export.boolean.boolean.rule_composer` combines the rules of the reactions that set a species.
 '''
 
+import logging
+
+logger = logging.getLogger(__name__)
+
+
 def reaction_label(reaction):
     ''' A reaction's id for the notes of a rule, marked if the model fixes added or changed it '''
     if reaction.added_by_model_fixes:
@@ -31,15 +38,21 @@ def reaction_label(reaction):
     return reaction.reaction_id
 
 
-def rule_composer(species_id, activation_rules, inhibition_rules):
-    ''' A species' rule from the rules of the reactions that set it: any activation, and none of the inhibitions
-    (without an activation, the species keeps its value until inhibited). None without rules. '''
+def rule_composer(species_id, activation_rules, inhibition_rules, made_from_gene=False):
+    ''' A species' rule from the rules of the reactions that set it: any activation, and none of the inhibitions.
+    Without an activation, the species keeps its value until inhibited; or, made_from_gene (the product of a
+    transcriptional/translational repression: its gene is there), it is on while none of the inhibitions are.
+    None without rules. '''
 
     if len(activation_rules) + len(inhibition_rules) > 0:
 
         # (copies: the callers' lists are kept as they are; the same rule from several reactions only once)
-        activation_rules = list(dict.fromkeys(activation_rules)) or [species_id]
+        activation_rules = list(dict.fromkeys(activation_rules))
         inhibition_rules = list(dict.fromkeys(inhibition_rules))
+
+        if not activation_rules and made_from_gene:
+            return ' & '.join(inhibition_rules)
+        activation_rules = activation_rules or [species_id]
 
         update_function = f"{' | '.join(activation_rules)}"
         # several activations before an inhibition: in brackets, as & binds tighter than |
@@ -85,7 +98,7 @@ def reaction_rule_constructor(reaction):
     if not (reaction_effect in rule_constructor) or\
        not (reaction_type in rule_constructor[reaction_effect]):
 
-        print(f"boolnet: issue with {reaction.reaction_id} "
+        logger.warning(f"boolnet: issue with {reaction.reaction_id} "
               f"reaction effect: {reaction_effect} "
               f"reaction_type: {reaction_type}")
         return None

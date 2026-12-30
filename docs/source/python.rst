@@ -109,3 +109,66 @@ The models also come "with model fixes", which connect the parts PSS leaves disc
    adapter.export("sbml", filename="model-with-model-fixes.xml", model_fixes=True)  # connected
 
 See :doc:`model_fixes`.
+
+
+.. _export-to-folder:
+
+Several formats in one call
+===========================
+
+:func:`~pss_export.folder.export_to_folder` collects a selection and writes formats of it into a folder,
+under the file names of the SKM web app's downloads (``<format>/<file>.<ext>``, the "with model fixes"
+variant as ``<format>/<file>-with-model-fixes.<ext>``, the gene network in a folder per species). As for the
+web app's downloads, the networks keep every node (:ref:`nodes-to-ignore` is for the models only).
+
+.. code-block:: python
+
+   from pss_export import export_to_folder
+
+   # the model of a reaction selection, for Arabidopsis (its genes annotated), with model fixes
+   export_to_folder("pss/selection", ["tabularqual"], reactions=["rx00474", "rx00569"], species="ath",
+                    model_fixes=True, note="curation of 2026-12 not yet confirmed")
+   # the interaction network of all public reactions
+   export_to_folder("pss/all", ["interaction-network"])
+
+``model_fixes=(False, True)`` writes both variants of the models. It returns the paths written, by format.
+
+.. _provenance:
+
+Where the files come from: an `RO-Crate <https://www.researchobject.org/ro-crate/>`_ (schema.org JSON-LD,
+``ro-crate-metadata.json`` in the folder, made with :func:`~pss_export.folder.write_crate`):
+
+- the folder: the model's name, version (``model_version``) and description, the ``note`` (e.g. that the
+  database holds curation not yet confirmed; ``disambiguatingDescription``), the license (CC BY-NC 4.0), the
+  export time;
+- each file: media type, size, sha256; a "with model fixes" file is based on its plain variant;
+- the model fixes applied, as ``model-fixes.tsv`` (a row per fix: type, reaction added or changed, node, what
+  changed), when a "with model fixes" file was written;
+- the export: pss-export and its version, PSS, the selection (``PropertyValue`` entities ``access``,
+  ``species``, ``species_match``, and ``reactions`` or ``pathways``: the ids asked for).
+
+One call per folder: a later call into the same folder replaces the crate. ``crate=False`` writes none.
+
+Which collection each format is made from is in the registry:
+:meth:`~pss_export.formats.ExportFormat.collect_options` (the models leave out the nodes to ignore, the networks keep
+every node; with ``nodes_to_ignore=None`` all formats share one collection). :func:`~pss_export.folder.write_format`
+writes one format of an adapter's collection into the same layout, and :func:`~pss_export.folder.file_path` gives its
+paths: the SKM web app makes its downloads with them.
+
+
+Output and logging
+==================
+
+pss-export prints nothing: it reports what it does (progress at the ``INFO`` level, data it skips as
+warnings) through :mod:`logging`, under the logger ``pss_export``. To see it:
+
+.. code-block:: python
+
+   import logging
+
+   logging.basicConfig(level=logging.INFO)
+
+The model fixing is quiet too: the fixes applied are in ``model_fixes_report`` and the RO-Crate's
+``model-fixes.tsv``;
+``quiet=False`` prints what it finds (see :doc:`model_fixes`). The ``pss-export`` command shows the log on
+the standard error.

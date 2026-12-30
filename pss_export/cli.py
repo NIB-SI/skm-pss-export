@@ -2,6 +2,7 @@
 
 import click
 import functools
+import logging
 
 from .pss.config import pss_schema_config
 
@@ -71,6 +72,14 @@ def modelfixing_common_params(func):
         return func(*args, **kwargs)
     return wrapper
 
+def full_species_names_param(func):
+    @click.option("--full-species-names", is_flag=True,
+                  help="Name the species in full: display label, form and compartment, e.g. 'PP2C (protein_active, cytoplasm)', unique in the model (default: the display label).")
+    @functools.wraps(func)
+    def wrapper(*args, **kwargs):
+        return func(*args, **kwargs)
+    return wrapper
+
 def parse_species(ctx, param, value):
     ''' --species: one code, several comma-separated codes (see --species-match), or 'all' (None) '''
     if value == 'all':
@@ -100,7 +109,13 @@ def reaction_filter_common_params(func):
 @click.group()
 def cli():
     """Write the PSS exports from the Neo4j database (connection: the --neo4j-* options, or the environment / .env)."""
-    pass
+    # the package logs, it doesn't print: the command shows its progress and warnings (on stderr)
+    handler = logging.StreamHandler()
+    handler.setFormatter(logging.Formatter("%(message)s"))
+    package_logger = logging.getLogger("pss_export")
+    if not any(isinstance(h, logging.StreamHandler) for h in package_logger.handlers):
+        package_logger.addHandler(handler)
+    package_logger.setLevel(logging.INFO)
 
 @cli.command()
 @neo4j_common_params
@@ -114,6 +129,7 @@ def cli():
 @click.option("--kinetic-laws", is_flag=True, help="Include kinetic laws (SBO term only) in SBML output.")
 @click.option("--pathway-groups/--no-pathway-groups", default=True, show_default=True,
               help="The pathways as groups (SBML Groups package); the species' pathway notes are written either way.")
+@full_species_names_param
 def to_sbml(neo4j_uri, neo4j_user, neo4j_password,
             model_id, model_name, model_description, model_version, creator,
             access, species, species_match, reactions,
@@ -124,7 +140,8 @@ def to_sbml(neo4j_uri, neo4j_user, neo4j_password,
             include_genes,
             entities_table,
             kinetic_laws,
-            pathway_groups):
+            pathway_groups,
+            full_species_names):
     """
     Export model to SBML.
     """
@@ -144,7 +161,8 @@ def to_sbml(neo4j_uri, neo4j_user, neo4j_password,
                     model_name=model_name,
                     model_description=model_description,
                     model_version=model_version,
-                    creator=creator)
+                    creator=creator,
+                    full_species_names=full_species_names)
         adapter.collect_reactions(reactions=reactions, access=access, species=species, species_match=species_match, include_genes=include_genes, nodes_to_ignore=nodes_to_ignore)
         if model_fixes_identify:
             adapter.model_fixes(apply_fixes=model_fixes_apply, interactive=model_fixes_interactive)
@@ -169,13 +187,15 @@ def to_sbml(neo4j_uri, neo4j_user, neo4j_password,
 @modelfixing_common_params
 @click.argument("filename", type=click.Path())
 @click.option("-v", "--verbose", is_flag=True, help="Enable verbose output.")
+@full_species_names_param
 def to_tabularqual(neo4j_uri, neo4j_user, neo4j_password,
             model_id, model_name, model_description, model_version, creator,
             access, species, species_match, reactions,
             model_fixes_identify, model_fixes_apply, model_fixes_interactive,
             nodes_to_ignore,
             filename,
-            verbose
+            verbose,
+            full_species_names
             ):
     """
     Export model to TabularQual.
@@ -195,7 +215,8 @@ def to_tabularqual(neo4j_uri, neo4j_user, neo4j_password,
                     model_name=model_name,
                     model_description=model_description,
                     model_version=model_version,
-                    creator=creator)
+                    creator=creator,
+                    full_species_names=full_species_names)
     adapter.collect_reactions(reactions=reactions, access=access, species=species, species_match=species_match, nodes_to_ignore=nodes_to_ignore)
     if model_fixes_identify:
         adapter.model_fixes(apply_fixes=model_fixes_apply, interactive=model_fixes_interactive)
@@ -210,16 +231,18 @@ def to_tabularqual(neo4j_uri, neo4j_user, neo4j_password,
 @reaction_filter_common_params
 @modelfixing_common_params
 @click.argument("filename", type=click.Path())
-@click.option("--nodes-file", default=None, type=click.Path(), help="Also write a node file (TSV) that labels the species ids.")
+@click.option("--nodes-file", default=None, type=click.Path(), help="Also write the node file (TSV): per species its name, PSS node, form, compartment and genes.")
+@full_species_names_param
 def to_boolnet(neo4j_uri, neo4j_user, neo4j_password,
                access, species, species_match, reactions,
                model_fixes_identify, model_fixes_apply, model_fixes_interactive,
                nodes_to_ignore,
-               filename, nodes_file):
+               filename, nodes_file, full_species_names):
     """
     Export the Boolean model in the BoolNet format (the TabularQual model's rules).
     """
-    adapter = PSSAdapter(neo4j_uri=neo4j_uri, neo4j_user=neo4j_user, neo4j_password=neo4j_password)
+    adapter = PSSAdapter(neo4j_uri=neo4j_uri, neo4j_user=neo4j_user, neo4j_password=neo4j_password,
+                         full_species_names=full_species_names)
     adapter.collect_reactions(reactions=reactions, access=access, species=species, species_match=species_match, nodes_to_ignore=nodes_to_ignore)
     if model_fixes_identify:
         adapter.model_fixes(apply_fixes=model_fixes_apply, interactive=model_fixes_interactive)

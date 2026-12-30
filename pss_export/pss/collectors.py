@@ -1,5 +1,8 @@
+import logging
 from ..entity_classes import Reaction, Node
 from .config import pss_export_config, pss_schema_config, species_codes
+
+logger = logging.getLogger(__name__)
 
 INVENTED_REASON_ALLOWLIST = ["invented:harmonise-location"]
 
@@ -168,7 +171,7 @@ class PSSCollector:
             reaction_paths = reaction_dict['path']
 
             if len(reaction_paths) == 0:
-                print(f"No edges on reaction {reaction_id}")
+                logger.warning(f"No edges on reaction {reaction_id}")
                 continue
 
             reaction_properties = reaction_dict['reaction']
@@ -187,7 +190,7 @@ class PSSCollector:
                             include_genes=self.include_genes)
         reaction.add_edges(reaction_paths)
         if self.nodes_to_ignore and (reason := reaction.ignore_in_model(self.nodes_to_ignore)):
-            print(f"Reaction {reaction_id} left out of the models: {reason}")
+            logger.info(f"Reaction {reaction_id} left out of the models: {reason}")
         return reaction
 
     def collect_nodes(self):

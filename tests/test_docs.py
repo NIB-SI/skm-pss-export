@@ -56,7 +56,7 @@ def test_documented_export_calls_match_the_registry():
     for name, text in doc_text().items():
         for key, arguments in re.findall(r'\badapter\.export\("([\w-]+)",?([^)]*)\)', text):
             assert key in FORMATS, f'{name}: no format {key!r}'
-            allowed = {f.argument for f in FORMATS[key].files} | {'model_fixes'}
+            allowed = {f.argument for f in FORMATS[key].files} | {'model_fixes', 'quiet'}
             used = set(re.findall(r'(\w+)=', arguments))
             assert used <= allowed, f'{name}: export("{key}") takes no {used - allowed}'
 

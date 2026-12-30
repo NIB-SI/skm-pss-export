@@ -1,0 +1,215 @@
+'''
+Exports into a folder, under the file names of the SKM web app's downloads:
+
+    <folder>/<format>/<file>.<ext>                       e.g. tabularqual/model.xlsx, boolnet/nodes.tsv
+    <folder>/<format>/<file>-with-model-fixes.<ext>      the "with model fixes" variant of a model
+    <folder>/gene-network/<species>/<file>.<ext>
+    <folder>/ro-crate-metadata.json                      where the files come from: an RO-Crate (export_to_folder)
+    <folder>/model-fixes.tsv                             the model fixes applied (with a "with model fixes" variant)
+
+:func:`file_path` and :func:`format_paths` give the paths, :func:`write_format` writes one format of a collection there, and
+:func:`export_to_folder` collects a selection and writes several formats, collecting each format as the registry says
+(:meth:`~pss_export.formats.ExportFormat.collect_options`: the networks keep every node).
+'''
+
+import hashlib
+import logging
+from pathlib import Path
+
+from rocrate.model.contextentity import ContextEntity
+from rocrate.model.softwareapplication import SoftwareApplication
+from rocrate.rocrate import ROCrate
+
+from .formats import FORMATS, get_format
+from .pss.pss_adapter import PSSAdapter, pss_export_version
+from .utils import write_tsv
+
+logger = logging.getLogger(__name__)
+
+MODEL_FIXES_SUFFIX = '-with-model-fixes'
+GENE_NETWORK = 'gene-network'
+CRATE_FILE = 'ro-crate-metadata.json'
+MODEL_FIXES_FILE = 'model-fixes.tsv'
+MODEL_FIXES_COLUMNS = ['fix_type', 'reaction_id', 'change', 'node', 'description']
+PSS_LICENSE = 'https://creativecommons.org/licenses/by-nc/4.0/'
+PSS_EXPORT_URL = 'https://github.com/NIB-SI/skm-pss-export'
+
+
+def _format_folder(folder, format_key, species=None):
+    path = Path(folder) / format_key
+    return path / species if species else path
+
+
+def file_path(folder, format_key, file_name, species=None, model_fixes=False):
+    ''' The path of a format's file (format_key and file_name as in pss_export.formats, e.g. 'sbml', 'model') in an
+    export folder; species: the gene network's species (its subfolder) '''
+    fmt = get_format(format_key)
+    extension = next(f.extension for f in fmt.files if f.name == file_name)
+    return _format_folder(folder, format_key, species) / f"{file_name}{MODEL_FIXES_SUFFIX if model_fixes else ''}.{extension}"
+
+
+def format_paths(folder, format_key, species=None, model_fixes=False):
+    ''' The paths of a format's files in an export folder: {file name: path} (file_path of each) '''
+    return {f.name: file_path(folder, format_key, f.name, species=species, model_fixes=model_fixes)
+            for f in get_format(format_key).files}
+
+
+def write_format(adapter, folder, format_key, model_fixes=False, species=None):
+    ''' Write a format of an adapter's collection into folder, under file_path's names (folders made as needed,
+    files overwritten); only the format's files, nothing else. species: the gene network's species, its subfolder
+    (required for the gene network). Returns {file name: path}. '''
+    fmt = get_format(format_key)
+    if format_key == GENE_NETWORK and not species:
+        raise ValueError("the gene network is written for one species: give species")
+    paths = format_paths(folder, format_key, species=species if format_key == GENE_NETWORK else None,
+                         model_fixes=model_fixes)
+    for path in paths.values():
+        path.parent.mkdir(parents=True, exist_ok=True)
+    adapter.export(format_key, model_fixes=model_fixes, **{f.argument: str(paths[f.name]) for f in fmt.files})
+    return paths
+
+
+def export_to_folder(folder, formats, *, access='public', species=None, species_match='any', reactions=None,
+                     pathways=None, nodes_to_ignore='default', model_fixes=False, crate=True, note=None,
+                     **adapter_options):
+    ''' Collect a selection of PSS and write formats of it into folder (the layout in the module's description).
+
+    Parameters
+    ----------
+    folder : str or Path
+        Made if missing; files there are overwritten.
+    formats : iterable of str
+        Format keys (pss_export.formats.FORMATS), e.g. ['tabularqual', 'interaction-network'].
+    access, species, species_match, reactions, pathways
+        The selection, as PSSAdapter.collect_reactions takes them. species: None (the default, as the web app's
+        downloads: no species filter) or a species, e.g. 'ath' for the Arabidopsis genes; the gene network needs one.
+    nodes_to_ignore
+        For the models, as collect_reactions takes it (default: the configured list); the networks keep every node
+        (ExportFormat.collect_options). One collection per set of options: with None, one for all formats.
+    model_fixes : bool or iterable of bool
+        For the models (the formats with a "with model fixes" variant): False (exactly PSS), True (with model fixes)
+        or both, (False, True). The other formats are written once, without.
+    crate : bool
+        Describe the files in an RO-Crate (ro-crate-metadata.json in folder, see write_crate), with the model fixes
+        applied as model-fixes.tsv. One call per folder: a later call replaces the crate.
+    note : str, optional
+        Free text for the crate's description, e.g. that the database holds curation not yet confirmed.
+    **adapter_options
+        For PSSAdapter: the connection (neo4j_uri, neo4j_user, neo4j_password; else the environment or .env) and the
+        model's details (model_id, model_name, full_species_names, ...).
+
+    Returns
+    -------
+    dict
+        {'<format>' or '<format>-with-model-fixes': {file name: path}}
+    '''
+    formats = list(formats)
+    unknown = [key for key in formats if key not in FORMATS]
+    if unknown:
+        raise ValueError(f"unknown format(s): {', '.join(unknown)}")
+    variants = (model_fixes,) if isinstance(model_fixes, bool) else tuple(dict.fromkeys(model_fixes))
+    selection = dict(access=access, species=species, species_match=species_match, reactions=reactions,
+                     pathways=pathways)
+    gene_network_species = species if isinstance(species, str) else None
+
+    # one collection per set of collect options (ExportFormat.collect_options), each only if needed
+    adapters = {}
+
+    def adapter_for(fmt):
+        options = fmt.collect_options(nodes_to_ignore)
+        key = repr(sorted(options.items()))
+        if key not in adapters:
+            adapter = PSSAdapter(**adapter_options)
+            adapter.collect_reactions(**selection, **options)
+            if not adapter.reaction_ids:
+                raise ValueError(f"no {access} reactions match the selection "
+                                 f"({reactions or pathways or 'all reactions'}, species {species})")
+            adapters[key] = adapter
+        return adapters[key]
+
+    written, model_fixes_report = {}, None
+    for key in formats:
+        fmt = get_format(key)
+        subfolder = gene_network_species if key == GENE_NETWORK else None
+        for fixes in (variants if fmt.model_fixes else (False,)):
+            adapter = adapter_for(fmt)
+            paths = write_format(adapter, folder, key, model_fixes=fixes, species=subfolder)
+            if fixes:
+                model_fixes_report = adapter.with_model_fixes().model_fixes_report
+            written[key + (MODEL_FIXES_SUFFIX if fixes else '')] = paths
+            logger.info(f"{key}{' (with model fixes)' if fixes else ''}: {', '.join(str(p) for p in paths.values())}")
+    if crate:
+        write_crate(folder, written, next(iter(adapters.values())), model_fixes_report, note=note)
+    return written
+
+
+def write_crate(folder, written, adapter, model_fixes_report=None, note=None):
+    ''' Describe the files written into folder (export_to_folder's result) as an RO-Crate (ro-crate-metadata.json):
+    the folder (the model's name, version and description, the note as disambiguatingDescription, the license, the
+    export time), each file (media
+    type, size, sha256; a "with model fixes" file is based on its plain variant), the model fixes applied
+    (model-fixes.tsv, if a "with model fixes" file was written), and the export (pss-export and its version, PSS,
+    the selection: PropertyValues access, species, species_match, reactions or pathways). adapter: a collection the files were made from (the selection, model and export time);
+    model_fixes_report: the fixes applied to the "with model fixes" files. '''
+    folder = Path(folder)
+    rocrate = ROCrate(gen_preview=False)
+    rocrate.name = adapter.model_name
+    rocrate.description = adapter.model_description
+    if note:
+        rocrate.root_dataset['disambiguatingDescription'] = note
+    rocrate.license = rocrate.add(ContextEntity(rocrate, PSS_LICENSE, properties={
+        '@type': 'CreativeWork', 'name': 'CC BY-NC 4.0',
+        'description': 'Creative Commons Attribution-NonCommercial 4.0 International'}))
+    rocrate.datePublished = adapter.export_datetime
+    if adapter.model_version:
+        rocrate.root_dataset['version'] = adapter.model_version
+
+    def add_file(path, media_type, **properties):
+        return rocrate.add_file(path, dest_path=Path(path).relative_to(folder).as_posix(), properties={
+            'encodingFormat': media_type, 'contentSize': str(Path(path).stat().st_size),
+            'sha256': hashlib.sha256(Path(path).read_bytes()).hexdigest(), **properties})
+
+    files, fixed = [], []
+    for variant, paths in written.items():
+        key = variant.removesuffix(MODEL_FIXES_SUFFIX)
+        fmt = get_format(key)
+        format_files = {f.name: f for f in fmt.files}
+        for name, path in paths.items():
+            properties = {'name': f"{fmt.key} {name}{' (with model fixes)' if variant != key else ''}",
+                          'description': format_files[name].description or name}
+            if variant != key:
+                properties['description'] += '; with model fixes: reactions inferred by pss-export, not in PSS'
+                if name in written.get(key, {}):
+                    properties['isBasedOn'] = {'@id': Path(written[key][name]).relative_to(folder).as_posix()}
+            entity = add_file(path, format_files[name].media_type, **properties)
+            files.append(entity)
+            if variant != key:
+                fixed.append(entity)
+    if fixed:
+        fixes_path = folder / MODEL_FIXES_FILE
+        write_tsv(fixes_path, MODEL_FIXES_COLUMNS, model_fixes_report or [])
+        files.append(add_file(fixes_path, 'text/tab-separated-values', name='model fixes applied',
+                              description='a row per fix applied to the files with model fixes',
+                              about=[{'@id': entity.id} for entity in fixed]))
+
+    software = rocrate.add(SoftwareApplication(rocrate, PSS_EXPORT_URL, properties={
+        'name': 'pss-export', 'url': PSS_EXPORT_URL, 'version': pss_export_version(),
+        'softwareVersion': pss_export_version()}))
+    # (a CreativeWork: a Dataset would be a data entity of the crate)
+    pss = rocrate.add(ContextEntity(rocrate, 'https://skm.nib.si', properties={
+        '@type': 'CreativeWork', 'name': 'PSS, the Plant Stress Signalling knowledge graph',
+        'url': 'https://skm.nib.si'}))
+    # the selection, as PropertyValues among the run's objects (as RO-Crate's process run crates give parameters)
+    selection = {'access': adapter.access, 'species': sorted(adapter.species or []) or None,
+                 'species_match': adapter.species_match, **adapter.requested}
+    parameters = [rocrate.add(ContextEntity(rocrate, f'#selection-{name}', properties={
+        '@type': 'PropertyValue', 'name': name, 'value': value[0] if isinstance(value, list) and len(value) == 1
+        else value})) for name, value in selection.items() if value]     # (RO-Crate: no singleton arrays)
+    action = rocrate.add_action(software, identifier='#export', object=[pss, *parameters], result=files, properties={
+        'name': 'pss-export run', 'endTime': adapter.export_datetime,
+        'description': f"access: {adapter.access}; species: {adapter.species_description}"
+                       f" ({adapter.species_match}); " + '; '.join(f"{k}: {', '.join(v) if isinstance(v, list) else v}"
+                                                           for k, v in (adapter.requested or {'reactions': 'all'}).items())})
+    rocrate.root_dataset['mentions'] = action
+    rocrate.metadata.write(folder)
+    return folder / CRATE_FILE

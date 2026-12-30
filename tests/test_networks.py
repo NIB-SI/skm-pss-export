@@ -120,9 +120,9 @@ def test_net_effect_keeps_the_edge_to_the_product():
     assert (edge["source"], edge["interaction"], edge["target_role"]) == ("E", "positive-influence", "product")
 
 
-def test_type_without_rules_warns(capsys):
+def test_type_without_rules_warns(caplog):
     r = reaction("rx9", "cleavage/auto-cleavage", "activation", [("A", "protein", None, "SUBSTRATE")])
-    assert net.interaction_edges(r, {}) == [] and "no interaction rules" in capsys.readouterr().out
+    assert net.interaction_edges(r, {}) == [] and "no interaction rules" in caplog.text
 
 
 def test_location_and_location_putative():

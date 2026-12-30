@@ -2,6 +2,7 @@
 '''
 Make the exports of the latest PSS kept in this repository (pss/): every format of the registry
 (pss_export.formats) except those in EXCLUDE, public data, Arabidopsis thaliana; the models also with model fixes.
+Written by pss_export.export_to_folder: the SKM web app's layout, a provenance record per format.
 
 The files have fixed names and are overwritten at each update; older versions are in the git history.
 
@@ -19,13 +20,12 @@ import subprocess
 from pathlib import Path
 
 import pss_export
-from pss_export import PSSAdapter
+from pss_export import export_to_folder
 from pss_export.formats import FORMATS
 
 ACCESS = 'public'
 SPECIES = 'ath'
 EXCLUDE = {'faidare'}       # every species, large and not of interest here
-MODEL_FIXES_SUFFIX = '-with-model-fixes'
 
 
 def pss_export_version():
@@ -40,28 +40,16 @@ def pss_export_version():
 
 
 def export_all(dump_date, out):
-    formats = [fmt for key, fmt in FORMATS.items() if key not in EXCLUDE]
+    formats = [key for key in FORMATS if key not in EXCLUDE]
 
     # remove the format folders (only those), so files of an excluded format or a dropped file do not stay behind
     for key in FORMATS:
         if (out / key).is_dir():
             shutil.rmtree(out / key)
-    out.mkdir(parents=True, exist_ok=True)
 
-    adapter = PSSAdapter(model_id='pss',
-                         model_name='Plant Stress Signalling (PSS)',
-                         model_version=dump_date)
-    adapter.collect_reactions(access=ACCESS, species=SPECIES)
-
-    written = []
-    for fmt in formats:
-        folder = out / fmt.key
-        folder.mkdir()
-        variants = [(False, '')] + ([(True, MODEL_FIXES_SUFFIX)] if fmt.model_fixes else [])
-        for model_fixes, suffix in variants:
-            files = {f.argument: folder / f'{f.name}{suffix}.{f.extension}' for f in fmt.files}
-            adapter.export(fmt.key, model_fixes=model_fixes, **{a: str(p) for a, p in files.items()})
-            written.extend(files.values())
+    written = export_to_folder(out, formats, access=ACCESS, species=SPECIES, model_fixes=(False, True),
+                               note=f'PSS dump of {dump_date}', model_id='pss',
+                               model_name='Plant Stress Signalling (PSS)', model_version=dump_date)
 
     (out / 'version.txt').write_text(
         f'PSS dump\t{dump_date}\n'
@@ -69,7 +57,7 @@ def export_all(dump_date, out):
         f'exported\t{datetime.date.today().isoformat()}\n'
         f'access\t{ACCESS}\n'
         f'species\t{SPECIES}\n')
-    return written
+    return [path for paths in written.values() for path in paths.values()]
 
 
 def main():

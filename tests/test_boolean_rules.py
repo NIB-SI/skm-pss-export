@@ -136,10 +136,10 @@ class TestNoRule:
         (T.TRANSLOCATION, "inhibition"),
         (T.CATALYSIS, None),
     ])
-    def test_unsupported_combinations(self, reaction_type, effect, capsys):
-        """no rule for these type and effect combinations: the reaction is reported and left out"""
+    def test_unsupported_combinations(self, reaction_type, effect, caplog):
+        """no rule for these type and effect combinations: the reaction is reported (a warning) and left out"""
         assert reaction_rule_constructor(reaction(reaction_type, effect)) is None
-        assert "boolnet: issue with rx00001" in capsys.readouterr().out
+        assert "boolnet: issue with rx00001" in caplog.text
 
 
 class TestProcess:
@@ -227,3 +227,38 @@ class TestRuleComposer:
         activations, inhibitions = [], ["!(s_M)"]
         rule_composer("s_X", activations, inhibitions)
         assert activations == [] and inhibitions == ["!(s_M)"]
+
+
+class TestMadeFromGene:
+    """The product of a transcriptional/translational repression is made from its gene, which is there: without an
+    activation it is on while none of its inhibitors are, rather than keeping its value (issue #38: miR398b represses
+    SOD; SOD = SOD & !miR398b never made SOD again once miR398b had been on, nor if SOD started off)."""
+
+    def test_inhibitions_only(self):
+        assert rule_composer("s_X", [], ["!(s_M)"], made_from_gene=True) == "!(s_M)"
+        assert rule_composer("s_X", [], ["!(s_M)", "!(s_N)"], made_from_gene=True) == "!(s_M) & !(s_N)"
+
+    def test_comes_back(self):
+        rule = rule_composer("s_X", [], ["!(s_M)"], made_from_gene=True)
+        assert evaluate(rule, {"s_X": False, "s_M": False}) and not evaluate(rule, {"s_X": True, "s_M": True})
+
+    def test_activations_unchanged(self):
+        assert rule_composer("s_X", ["s_A"], ["!(s_M)"], made_from_gene=True) == "s_A & !(s_M)"
+
+    def test_tabularqual(self):
+        """the repression's product gets the rule; a protein only deactivated keeps its value"""
+        from types import SimpleNamespace
+        from pss_export.boolean import TabularQual
+
+        repression = reaction(T.TRANSCRIPTIONAL_TRANSLATIONAL_REPRESSION, "inhibition", substrates=(), products=("P",),
+                              modifiers=("M",))
+        deactivation = reaction(T.PROTEIN_DEACTIVATION, "inhibition", substrates=("Q",), products=(), modifiers=("M",))
+        deactivation.reaction_id = "rx00002"
+        adapter = SimpleNamespace(nodes={}, species=("ath",), full_species_names=False,
+                                  reactions={"rx00001": repression, "rx00002": deactivation})
+        tabqual = TabularQual(adapter)
+        tabqual.add_reaction(repression)
+        tabqual.add_reaction(deactivation)
+        tabqual.create_transitions()
+        rules = {t.target: t.rule for t in tabqual.transitions}
+        assert rules == {"s_P_cyt_p": "!(s_M_cyt_p)", "s_Q_cyt_p": "s_Q_cyt_p & !(s_M_cyt_p)"}

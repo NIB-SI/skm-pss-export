@@ -38,6 +38,21 @@ PSS: transport to where the node is used, from where it is made"), and are marke
 list their reactions (TabularQual transitions' notes, BoolNet comments: "(added by the model fixes)",
 "(changed by the model fixes)"). The added reactions have no ``skm:`` link, as they are not in PSS.
 
+The fixes applied are also kept as data, a row per fix (its type, the reaction added or changed, the node
+and what changed), in ``PSSAdapter.model_fixes_report`` of the fixed copy, e.g. to show them as a table:
+
+.. code-block:: python
+
+   import pandas as pd
+
+   pd.DataFrame(adapter.with_model_fixes().model_fixes_report)
+
+``export(..., model_fixes=True)`` and ``with_model_fixes()`` fix quietly: the report holds what they did.
+With ``quiet=False`` they print what they find and do as they go, as ``model_fixes()`` (in place, also
+interactive) does unless ``quiet=True``.
+
+``export_to_folder`` writes them as ``model-fixes.tsv``, listed in its :ref:`RO-Crate <provenance>`.
+
 On the command line (the model commands, see :doc:`cli`), ``--model-fixes-identify`` lists the
 fixes, and with ``--model-fixes-apply`` they are applied before the model is written:
 

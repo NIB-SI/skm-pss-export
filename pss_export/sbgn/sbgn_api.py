@@ -24,6 +24,7 @@ clusters, lines the map up into a strip about 20 times wider than high; fdp, whi
 connected glyphs barely closer than at random.) Coordinates are SBGN-ML's: the top left corner of each bounding box, y from top to bottom.
 '''
 
+import logging
 import json
 import shutil
 import subprocess
@@ -35,6 +36,8 @@ from ..entity_classes import IDTracker
 from ..pss.config import pss_export_config
 from ..pss.pss_reaction_definitions import participant_roles, reaction_classes
 from ..utils import MODEL_FIXES_NOTE
+
+logger = logging.getLogger(__name__)
 
 SBGN_NS = 'http://sbgn.org/libsbgn/0.3'
 PD_VERSION = 'http://identifiers.org/combine.specifications/sbgn.pd.level-1.version-1.3'
@@ -354,7 +357,7 @@ class SBGN(IDTracker):
         custom properties) in the element's extension '''
         annotations, skipped = annotated
         for link in skipped:
-            print(f"SBGN: warning, skipping or could not parse external link of {id_}: {link}")
+            logger.warning(f"SBGN: warning, skipping or could not parse external link of {id_}: {link}")
         properties = {k: v for k, v in properties.items() if v} if self.newt else {}
         if not annotations and not properties:
             return
