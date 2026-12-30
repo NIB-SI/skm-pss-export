@@ -104,6 +104,8 @@ def export_to_folder(folder, formats, *, access='public', species=None, species_
         {'<format>' or '<format>-with-model-fixes': {file name: path}}
     '''
     formats = list(formats)
+    if not formats:
+        raise ValueError("no formats to export")
     unknown = [key for key in formats if key not in FORMATS]
     if unknown:
         raise ValueError(f"unknown format(s): {', '.join(unknown)}")
@@ -161,6 +163,8 @@ def write_crate(folder, runs, note=None):
     an export run per collection (CreateAction '#export', or '#export-<n>' with several: pss-export and its version,
     PSS, the selection as PropertyValues access, species, species_match, reactions or pathways, and the files it
     made as its result). '''
+    if not runs:
+        raise ValueError("no files to describe: give a run per collection")
     folder = Path(folder)
     first = runs[0][0]
     rocrate = ROCrate(gen_preview=False)

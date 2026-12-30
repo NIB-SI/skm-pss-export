@@ -197,3 +197,10 @@ class TestWriteCrate:
         assert 'isBasedOn' not in graph['tabularqual/model-with-model-fixes.xlsx']
         assert graph['#export-2']['result'] == [{'@id': 'tabularqual/model-with-model-fixes.xlsx'},
                                                 {'@id': 'model-fixes.tsv'}]
+
+    def test_nothing_to_describe(self, fake, tmp_path):
+        from pss_export.folder import write_crate
+        with pytest.raises(ValueError, match='no files'):
+            write_crate(tmp_path, [])
+        with pytest.raises(ValueError, match='no formats'):
+            export_to_folder(tmp_path, [])
