@@ -138,13 +138,14 @@ web app's downloads, the networks keep every node (:ref:`nodes-to-ignore` is for
 Where the files come from: an `RO-Crate <https://www.researchobject.org/ro-crate/>`_ (schema.org JSON-LD,
 ``ro-crate-metadata.json`` in the folder, made with :func:`~pss_export.folder.write_crate`):
 
-- the folder: the model's name, version (``model_version``) and description with the ``note`` (e.g. that the
-  database holds curation not yet confirmed), the license (CC BY-NC 4.0), the export time;
+- the folder: the model's name, version (``model_version``) and description, the ``note`` (e.g. that the
+  database holds curation not yet confirmed; ``disambiguatingDescription``), the license (CC BY-NC 4.0), the
+  export time;
 - each file: media type, size, sha256; a "with model fixes" file is based on its plain variant;
 - the model fixes applied, as ``model-fixes.tsv`` (a row per fix: type, reaction added or changed, node, what
   changed), when a "with model fixes" file was written;
-- the export: pss-export and its version, PSS, the selection (access, species, the reactions or pathways asked
-  for).
+- the export: pss-export and its version, PSS, the selection (``PropertyValue`` entities ``access``,
+  ``species``, ``species_match``, and ``reactions`` or ``pathways``: the ids asked for).
 
 One call per folder: a later call into the same folder replaces the crate. ``crate=False`` writes none.
 

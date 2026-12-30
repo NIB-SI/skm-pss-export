@@ -28,9 +28,10 @@ for exports into a folder, shared export code and logging.
   names (`tabularqual/model-with-model-fixes.xlsx`, `interaction-network/edges.tsv`, ...).
   Where the files come from is an [RO-Crate](https://www.researchobject.org/ro-crate/) in the folder
   (`ro-crate-metadata.json`, made with the `rocrate` library, a new dependency; `write_crate`): the folder (model
-  name, `model_version`, description with the `note`, license, export time), each file (media type, size, sha256; a
+  name, `model_version`, description, the `note`, license, export time), each file (media type, size, sha256; a
   "with model fixes" file based on its plain variant), the model fixes applied (`model-fixes.tsv`), and the export
-  (pss-export and its version, PSS, the selection). `pss_export.folder.write_format(adapter, folder, format_key, ...)` writes one format of a collection
+  (pss-export and its version, PSS, the selection as `PropertyValue`s: access, species, reactions or pathways
+  asked for). `pss_export.folder.write_format(adapter, folder, format_key, ...)` writes one format of a collection
   into that layout, and `file_path` / `format_paths` give its paths: the web app shares them.
 - **Which collection a format is made from** is in the registry: `ExportFormat.collect_options(nodes_to_ignore)`
   (the models leave out the nodes to ignore, the networks keep every node); `export_to_folder` follows it (one

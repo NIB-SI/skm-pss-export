@@ -17,7 +17,7 @@ class FakeAdapter:
 
     model_name, model_description, model_version = 'PSS (test)', 'A test.', None
     export_datetime, access, species_description, species_match = '2026-12-29T00:00:00Z', 'public', 'all', 'any'
-    requested, model_fixes_report = {}, []
+    requested, model_fixes_report, species = {'reactions': ['rx1', 'rx2']}, [], ['ath']
 
     def __init__(self, **options):
         self.options, self.collected, self.fixed = options, None, False
@@ -58,7 +58,10 @@ class TestExportToFolder:
         for paths in written.values():
             assert all(p.exists() for p in paths.values())
         graph = {e['@id']: e for e in json.loads((tmp_path / 'ro-crate-metadata.json').read_text())['@graph']}
-        assert graph['./']['description'] == 'A test. provisional'
+        assert graph['./']['description'] == 'A test.'
+        assert graph['./']['disambiguatingDescription'] == 'provisional'
+        assert graph['#selection-reactions']['value'] == ['rx1', 'rx2'] and graph['#selection-species']['value'] == 'ath'
+        assert {'@id': '#selection-reactions'} in graph['#export']['object']
         assert graph['tabularqual/model-with-model-fixes.xlsx']['isBasedOn'] == {'@id': 'tabularqual/model.xlsx'}
         assert 'model-fixes.tsv' in graph and 'interaction-network/edges.tsv' in graph
 

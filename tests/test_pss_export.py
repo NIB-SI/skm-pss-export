@@ -1269,7 +1269,8 @@ class TestBooleanModelFiles:
         assert "secret" not in text and "bolt://" not in text
         graph = {e["@id"]: e for e in json.loads(text)["@graph"]}
         root = graph["./"]
-        assert root["version"] == "v9" and root["description"].endswith("Provisional.")
+        assert root["version"] == "v9" and root["disambiguatingDescription"] == "Provisional."
+        assert "Provisional." not in root["description"]
         assert root["license"] == {"@id": "https://creativecommons.org/licenses/by-nc/4.0/"}
         model = graph["boolnet/model.bnet"]
         assert model["sha256"] == hashlib.sha256((tmp_path / "boolnet" / "model.bnet").read_bytes()).hexdigest()
@@ -1279,3 +1280,6 @@ class TestBooleanModelFiles:
         run = graph["#export"]
         assert run["@type"] == "CreateAction" and run["endTime"].endswith("Z") and "rx00001" not in run["description"]
         assert graph[run["instrument"]["@id"]]["name"] == "pss-export"
+        values = {graph[o["@id"]]["name"]: graph[o["@id"]]["value"] for o in run["object"]
+                  if graph[o["@id"]]["@type"] == "PropertyValue"}
+        assert values["species_match"] == "any" and "reactions" not in values  # all reactions: none asked for

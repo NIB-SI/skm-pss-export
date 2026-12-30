@@ -145,15 +145,18 @@ def export_to_folder(folder, formats, *, access='public', species=None, species_
 
 def write_crate(folder, written, adapter, model_fixes_report=None, note=None):
     ''' Describe the files written into folder (export_to_folder's result) as an RO-Crate (ro-crate-metadata.json):
-    the folder (the model's name, version and description, the note, the license, the export time), each file (media
+    the folder (the model's name, version and description, the note as disambiguatingDescription, the license, the
+    export time), each file (media
     type, size, sha256; a "with model fixes" file is based on its plain variant), the model fixes applied
     (model-fixes.tsv, if a "with model fixes" file was written), and the export (pss-export and its version, PSS,
-    the selection). adapter: a collection the files were made from (the selection, model and export time);
+    the selection: PropertyValues access, species, species_match, reactions or pathways). adapter: a collection the files were made from (the selection, model and export time);
     model_fixes_report: the fixes applied to the "with model fixes" files. '''
     folder = Path(folder)
     rocrate = ROCrate(gen_preview=False)
     rocrate.name = adapter.model_name
-    rocrate.description = ' '.join(x for x in (adapter.model_description, note) if x)
+    rocrate.description = adapter.model_description
+    if note:
+        rocrate.root_dataset['disambiguatingDescription'] = note
     rocrate.license = rocrate.add(ContextEntity(rocrate, PSS_LICENSE, properties={
         '@type': 'CreativeWork', 'name': 'CC BY-NC 4.0',
         'description': 'Creative Commons Attribution-NonCommercial 4.0 International'}))
@@ -196,12 +199,17 @@ def write_crate(folder, written, adapter, model_fixes_report=None, note=None):
     pss = rocrate.add(ContextEntity(rocrate, 'https://skm.nib.si', properties={
         '@type': 'CreativeWork', 'name': 'PSS, the Plant Stress Signalling knowledge graph',
         'url': 'https://skm.nib.si'}))
-    selection = adapter.requested or {'reactions': 'all'}
-    action = rocrate.add_action(software, identifier='#export', object=pss, result=files, properties={
+    # the selection, as PropertyValues among the run's objects (as RO-Crate's process run crates give parameters)
+    selection = {'access': adapter.access, 'species': sorted(adapter.species or []) or None,
+                 'species_match': adapter.species_match, **adapter.requested}
+    parameters = [rocrate.add(ContextEntity(rocrate, f'#selection-{name}', properties={
+        '@type': 'PropertyValue', 'name': name, 'value': value[0] if isinstance(value, list) and len(value) == 1
+        else value})) for name, value in selection.items() if value]     # (RO-Crate: no singleton arrays)
+    action = rocrate.add_action(software, identifier='#export', object=[pss, *parameters], result=files, properties={
         'name': 'pss-export run', 'endTime': adapter.export_datetime,
         'description': f"access: {adapter.access}; species: {adapter.species_description}"
                        f" ({adapter.species_match}); " + '; '.join(f"{k}: {', '.join(v) if isinstance(v, list) else v}"
-                                                           for k, v in selection.items())})
+                                                           for k, v in (adapter.requested or {'reactions': 'all'}).items())})
     rocrate.root_dataset['mentions'] = action
     rocrate.metadata.write(folder)
     return folder / CRATE_FILE
