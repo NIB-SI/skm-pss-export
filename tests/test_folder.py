@@ -204,3 +204,36 @@ class TestWriteCrate:
             write_crate(tmp_path, [])
         with pytest.raises(ValueError, match='no formats'):
             export_to_folder(tmp_path, [])
+
+    def test_root_properties(self, fake, tmp_path):
+        """ root: more properties of the folder; dicts with '@id' become entities; pss-export's own replaced """
+        from pss_export.folder import write_crate, write_format
+        from rocrate.rocrate import ROCrate
+        one = FakeAdapter()
+        nib = {'@id': 'https://ror.org/03s5t0r17', '@type': 'Organization', 'name': 'National Institute of Biology',
+               'contactPoint': {'@id': '#contact', '@type': 'ContactPoint', 'contactType': 'data'}}
+        root = {'publisher': nib, 'keywords': ['plant stress', 'signalling'], 'isPartOf': {'@id': 'https://skm.nib.si/#pss'},
+                'citation': [{'@id': 'https://doi.org/10.1093/nar/gkae1063', '@type': 'ScholarlyArticle', 'name': 'SKM'}],
+                'license': {'@id': 'https://creativecommons.org/licenses/by-nc/4.0/', '@type': 'CreativeWork',
+                            'name': 'CC BY-NC 4.0, commercial use by agreement'},
+                'name': 'PSS 2026.12'}
+        write_crate(tmp_path, [(one, {'tabularqual': write_format(one, tmp_path, 'tabularqual')})], root=root)
+        graph = {e['@id']: e for e in json.loads((tmp_path / 'ro-crate-metadata.json').read_text())['@graph']}
+        folder = graph['./']
+        assert folder['publisher'] == {'@id': 'https://ror.org/03s5t0r17'}
+        assert graph['https://ror.org/03s5t0r17']['name'] == 'National Institute of Biology'
+        assert graph['https://ror.org/03s5t0r17']['contactPoint'] == {'@id': '#contact'}     # nested: flat too
+        assert graph['#contact']['@type'] == 'ContactPoint'
+        assert folder['citation'] == {'@id': 'https://doi.org/10.1093/nar/gkae1063'}       # no singleton arrays
+        assert folder['keywords'] == ['plant stress', 'signalling'] and folder['name'] == 'PSS 2026.12'
+        assert graph['https://creativecommons.org/licenses/by-nc/4.0/']['name'].endswith('by agreement')
+        assert folder['hasPart'] == {'@id': 'tabularqual/model.xlsx'} and folder['mentions'] == {'@id': '#export'}
+        assert 'https://skm.nib.si/#pss' not in graph                                    # a reference only
+        assert ROCrate(tmp_path).root_dataset['publisher'].id == 'https://ror.org/03s5t0r17'
+
+    def test_root_cannot_change_the_structure(self, fake, tmp_path):
+        from pss_export.folder import write_crate, write_format
+        one = FakeAdapter()
+        runs = [(one, {'tabularqual': write_format(one, tmp_path, 'tabularqual')})]
+        with pytest.raises(ValueError, match='hasPart'):
+            write_crate(tmp_path, runs, root={'hasPart': []})
