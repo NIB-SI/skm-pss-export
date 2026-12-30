@@ -60,8 +60,13 @@ class TestExportToFolder:
         graph = {e['@id']: e for e in json.loads((tmp_path / 'ro-crate-metadata.json').read_text())['@graph']}
         assert graph['./']['description'] == 'A test.'
         assert graph['./']['disambiguatingDescription'] == 'provisional'
-        assert graph['#selection-reactions']['value'] == ['rx1', 'rx2'] and graph['#selection-species']['value'] == 'ath'
-        assert {'@id': '#selection-reactions'} in graph['#export']['object']
+        # two collections (the models leave out the nodes to ignore, the networks don't): an export run each
+        assert graph['./']['mentions'] == [{'@id': '#export-1'}, {'@id': '#export-2'}]
+        assert graph['#export-1-reactions']['value'] == ['rx1', 'rx2'] and graph['#export-1-species']['value'] == 'ath'
+        assert {'@id': '#export-1-reactions'} in graph['#export-1']['object']
+        assert {'@id': 'tabularqual/model-with-model-fixes.xlsx'} in graph['#export-1']['result']
+        assert graph['#export-2']['result'] == [{'@id': 'interaction-network/edges.tsv'},
+                                                {'@id': 'interaction-network/nodes.tsv'}]
         assert graph['tabularqual/model-with-model-fixes.xlsx']['isBasedOn'] == {'@id': 'tabularqual/model.xlsx'}
         assert 'model-fixes.tsv' in graph and 'interaction-network/edges.tsv' in graph
 
@@ -161,3 +166,22 @@ class TestLogging:
                 if isinstance(node, ast.Call) and getattr(node.func, 'id', None) == 'print':
                     printing.append(f"{path.relative_to(root)}:{node.lineno}")
         assert printing == []
+
+
+class TestWriteCrate:
+
+    def test_several_collections(self, fake, tmp_path):
+        """ each species' gene network from its own collection, with the main formats in one crate """
+        from pss_export.folder import write_crate, write_format
+        main, ath, stu = FakeAdapter(), FakeAdapter(), FakeAdapter()
+        stu.export_datetime = '2026-12-30T00:00:00Z'
+        runs = [(main, {'tabularqual': write_format(main, tmp_path, 'tabularqual')}),
+                (ath, {'gene-network': write_format(ath, tmp_path, 'gene-network', species='ath')}),
+                (stu, {'gene-network': write_format(stu, tmp_path, 'gene-network', species='stu')})]
+        write_crate(tmp_path, runs, note='live')
+        graph = {e['@id']: e for e in json.loads((tmp_path / 'ro-crate-metadata.json').read_text())['@graph']}
+        assert [m['@id'] for m in graph['./']['mentions']] == ['#export-1', '#export-2', '#export-3']
+        assert graph['./']['datePublished'] == '2026-12-30T00:00:00Z'        # the latest
+        assert graph['#export-3']['result'] == [{'@id': 'gene-network/stu/edges.tsv'},
+                                                {'@id': 'gene-network/stu/nodes.tsv'}]
+        assert len(graph['./']['hasPart']) == 5
