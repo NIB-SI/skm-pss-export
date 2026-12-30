@@ -33,6 +33,7 @@ MODEL_FIXES_FILE = 'model-fixes.tsv'
 MODEL_FIXES_COLUMNS = ['fix_type', 'reaction_id', 'change', 'node', 'description']
 PSS_LICENSE = 'https://creativecommons.org/licenses/by-nc/4.0/'
 PSS_EXPORT_URL = 'https://github.com/NIB-SI/skm-pss-export'
+ROOT_STRUCTURE = {'@id', '@type', 'hasPart', 'mentions'}     # write_crate's root can't set them
 
 
 def _format_folder(folder, format_key, species=None):
@@ -70,7 +71,7 @@ def write_format(adapter, folder, format_key, model_fixes=False, species=None):
 
 
 def export_to_folder(folder, formats, *, access='public', species=None, species_match='any', reactions=None,
-                     pathways=None, nodes_to_ignore='default', model_fixes=False, crate=True, note=None,
+                     pathways=None, nodes_to_ignore='default', model_fixes=False, crate=True, note=None, root=None,
                      **adapter_options):
     ''' Collect a selection of PSS and write formats of it into folder (the layout in the module's description).
 
@@ -94,6 +95,8 @@ def export_to_folder(folder, formats, *, access='public', species=None, species_
         applied as model-fixes.tsv. One call per folder: a later call replaces the crate.
     note : str, optional
         Free text for the crate's description, e.g. that the database holds curation not yet confirmed.
+    root : dict, optional
+        More properties of the crate's folder, e.g. its publisher (see write_crate).
     **adapter_options
         For PSSAdapter: the connection (neo4j_uri, neo4j_user, neo4j_password; else the environment or .env) and the
         model's details (model_id, model_name, full_species_names, ...).
@@ -140,7 +143,7 @@ def export_to_folder(folder, formats, *, access='public', species=None, species_
             written[variant] = runs.setdefault(id(adapter), (adapter, {}))[1][variant] = paths
             logger.info(f"{key}{' (with model fixes)' if fixes else ''}: {', '.join(str(p) for p in paths.values())}")
     if crate:
-        write_crate(folder, list(runs.values()), note=note)
+        write_crate(folder, list(runs.values()), note=note, root=root)
     return written
 
 
@@ -149,7 +152,7 @@ def single(values):
     return values[0] if isinstance(values, list) and len(values) == 1 else values
 
 
-def write_crate(folder, runs, note=None):
+def write_crate(folder, runs, note=None, root=None):
     ''' Describe the files written into folder as an RO-Crate (ro-crate-metadata.json).
 
     runs: a (collection, files) pair per collection the files were made from: a PSSAdapter and what it wrote,
@@ -162,9 +165,18 @@ def write_crate(folder, runs, note=None):
     wrote a "with model fixes" file; after the first, model-fixes-<n>.tsv, n the run's position as in '#export-<n>'), and
     an export run per collection (CreateAction '#export', or '#export-<n>' with several: pss-export and its version,
     PSS, the selection as PropertyValues access, species, species_match, reactions or pathways, and the files it
-    made as its result). '''
+    made as its result).
+
+    root: more schema.org properties of the folder (the root Dataset), e.g. publisher, citation, keywords, isPartOf,
+    added as given; they replace pss-export's own (name, description, version, license, datePublished, the note), but
+    not the crate's structure (ROOT_STRUCTURE: @id, @type, hasPart, mentions). A dict with '@id' and other properties
+    (alone or in a list), e.g. {'@id': 'https://ror.org/03s5t0r17', '@type': 'Organization', 'name': 'NIB'}, is added
+    as an entity of its own and referenced by its '@id'. '''
     if not runs:
         raise ValueError("no files to describe: give a run per collection")
+    root = dict(root or {})
+    if structural := ROOT_STRUCTURE & root.keys():
+        raise ValueError(f"root can't set {', '.join(sorted(structural))}: pss-export sets them from the files")
     folder = Path(folder)
     first = runs[0][0]
     rocrate = ROCrate(gen_preview=False)
@@ -172,9 +184,10 @@ def write_crate(folder, runs, note=None):
     rocrate.description = first.model_description
     if note:
         rocrate.root_dataset['disambiguatingDescription'] = note
-    rocrate.license = rocrate.add(ContextEntity(rocrate, PSS_LICENSE, properties={
-        '@type': 'CreativeWork', 'name': 'CC BY-NC 4.0',
-        'description': 'Creative Commons Attribution-NonCommercial 4.0 International'}))
+    if 'license' not in root:
+        rocrate.license = rocrate.add(ContextEntity(rocrate, PSS_LICENSE, properties={
+            '@type': 'CreativeWork', 'name': 'CC BY-NC 4.0',
+            'description': 'Creative Commons Attribution-NonCommercial 4.0 International'}))
     rocrate.datePublished = max(adapter.export_datetime for adapter, _ in runs)
     if first.model_version:
         rocrate.root_dataset['version'] = first.model_version
@@ -233,5 +246,17 @@ def write_crate(folder, runs, note=None):
             'description': f"access: {adapter.access}; species: {adapter.species_description}"
                            f" ({adapter.species_match}); {requested}"}))
     rocrate.root_dataset['mentions'] = single(actions)
+    rocrate.root_dataset['hasPart'] = single(rocrate.root_dataset['hasPart'])
+
+    def entity(value):
+        ''' a dict with '@id' and more: an entity of its own, referenced '''
+        if isinstance(value, list):
+            return [entity(v) for v in value]
+        if isinstance(value, dict) and '@id' in value and len(value) > 1:
+            rocrate.add(ContextEntity(rocrate, value['@id'], properties={k: v for k, v in value.items() if k != '@id'}))
+            return {'@id': value['@id']}
+        return value
+    for key, value in root.items():
+        rocrate.root_dataset[key] = single(entity(value))
     rocrate.metadata.write(folder)
     return folder / CRATE_FILE

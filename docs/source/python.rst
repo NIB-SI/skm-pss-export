@@ -157,6 +157,17 @@ collection and each species' gene network (:func:`~pss_export.folder.write_forma
 
    write_crate("pss/live", [(adapter, written), (adapter_ath, {"gene-network": paths_ath})], note="...")
 
+``root`` (in ``write_crate`` and ``export_to_folder``) adds properties to the folder, e.g. who publishes it; a
+dict with ``@id`` and more becomes an entity of its own. They replace pss-export's own (name, description,
+version, license, date, note), not the list of files or the export runs:
+
+.. code-block:: python
+
+   export_to_folder("pss/release", formats, root={
+       "publisher": {"@id": "https://ror.org/03s5t0r17", "@type": "Organization",
+                     "name": "National Institute of Biology"},
+       "keywords": ["plant stress", "signalling"]})
+
 Which collection each format is made from is in the registry:
 :meth:`~pss_export.formats.ExportFormat.collect_options` (the models leave out the nodes to ignore, the networks keep
 every node; with ``nodes_to_ignore=None`` all formats share one collection). :func:`~pss_export.folder.write_format`
