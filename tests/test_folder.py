@@ -185,3 +185,15 @@ class TestWriteCrate:
         assert graph['#export-3']['result'] == [{'@id': 'gene-network/stu/edges.tsv'},
                                                 {'@id': 'gene-network/stu/nodes.tsv'}]
         assert len(graph['./']['hasPart']) == 5
+
+    def test_fixed_file_based_on_its_own_collection(self, fake, tmp_path):
+        """ isBasedOn: the plain variant written by the same collection; none if that collection wrote none """
+        from pss_export.folder import write_crate, write_format
+        one, two = FakeAdapter(), FakeAdapter()
+        runs = [(one, {'tabularqual': write_format(one, tmp_path, 'tabularqual')}),
+                (two, {'tabularqual-with-model-fixes': write_format(two, tmp_path, 'tabularqual', model_fixes=True)})]
+        write_crate(tmp_path, runs)
+        graph = {e['@id']: e for e in json.loads((tmp_path / 'ro-crate-metadata.json').read_text())['@graph']}
+        assert 'isBasedOn' not in graph['tabularqual/model-with-model-fixes.xlsx']
+        assert graph['#export-2']['result'] == [{'@id': 'tabularqual/model-with-model-fixes.xlsx'},
+                                                {'@id': 'model-fixes.tsv'}]

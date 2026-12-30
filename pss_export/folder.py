@@ -157,7 +157,7 @@ def write_crate(folder, runs, note=None):
     The crate has the folder (the first collection's model name, version and description; the note as
     disambiguatingDescription; the license; the latest export time), each file (media type, size, sha256; a "with
     model fixes" file is based on its plain variant), the model fixes applied (model-fixes.tsv, per collection that
-    wrote a "with model fixes" file; model-fixes-<n>.tsv for the n-th collection after the first with fixes), and
+    wrote a "with model fixes" file; after the first, model-fixes-<n>.tsv, n the run's position as in '#export-<n>'), and
     an export run per collection (CreateAction '#export', or '#export-<n>' with several: pss-export and its version,
     PSS, the selection as PropertyValues access, species, species_match, reactions or pathways, and the files it
     made as its result). '''
@@ -180,7 +180,6 @@ def write_crate(folder, runs, note=None):
             'encodingFormat': media_type, 'contentSize': str(Path(path).stat().st_size),
             'sha256': hashlib.sha256(Path(path).read_bytes()).hexdigest(), **properties})
 
-    all_written = {variant: paths for _, written in runs for variant, paths in written.items()}
     software = rocrate.add(SoftwareApplication(rocrate, PSS_EXPORT_URL, properties={
         'name': 'pss-export', 'url': PSS_EXPORT_URL, 'version': pss_export_version(),
         'softwareVersion': pss_export_version()}))
@@ -201,8 +200,8 @@ def write_crate(folder, runs, note=None):
                               'description': format_files[name].description or name}
                 if variant != key:
                     properties['description'] += '; with model fixes: reactions inferred by pss-export, not in PSS'
-                    if name in all_written.get(key, {}):
-                        properties['isBasedOn'] = {'@id': Path(all_written[key][name]).relative_to(folder).as_posix()}
+                    if name in written.get(key, {}):     # the plain variant of the same collection
+                        properties['isBasedOn'] = {'@id': Path(written[key][name]).relative_to(folder).as_posix()}
                 entity = add_file(path, format_files[name].media_type, **properties)
                 files.append(entity)
                 if variant != key:
