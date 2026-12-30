@@ -2,7 +2,9 @@
 
 Versions are tagged `v<version>` (e.g. `v0.2.0`); the SKM web app pins a tag.
 
-## Unreleased
+## 0.6.1 (2026-12-30)
+
+The RO-Crate takes more about the folder (`root=`), e.g. its publisher; the exports' content is as in 0.6.0.
 
 - **RO-Crate, more about the folder**: `write_crate(..., root=...)` and `export_to_folder(..., root=...)` add
   schema.org properties to the crate's root, e.g. its publisher, citation, keywords, `isPartOf`; a dict with `@id`
