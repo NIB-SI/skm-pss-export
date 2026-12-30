@@ -30,8 +30,9 @@ for exports into a folder, shared export code and logging.
   (`ro-crate-metadata.json`, made with the `rocrate` library, a new dependency; `write_crate`): the folder (model
   name, `model_version`, description, the `note`, license, export time), each file (media type, size, sha256; a
   "with model fixes" file based on its plain variant), the model fixes applied (`model-fixes.tsv`), and the export
-  (pss-export and its version, PSS, the selection as `PropertyValue`s: access, species, reactions or pathways
-  asked for). `pss_export.folder.write_format(adapter, folder, format_key, ...)` writes one format of a collection
+  runs (pss-export and its version, PSS, the selection as `PropertyValue`s: access, species, reactions or pathways
+  asked for), one per collection the files were made from: `write_crate(folder, runs)` takes the collections and
+  what each wrote, e.g. each species' gene network from its own collection. `pss_export.folder.write_format(adapter, folder, format_key, ...)` writes one format of a collection
   into that layout, and `file_path` / `format_paths` give its paths: the web app shares them.
 - **Which collection a format is made from** is in the registry: `ExportFormat.collect_options(nodes_to_ignore)`
   (the models leave out the nodes to ignore, the networks keep every node); `export_to_folder` follows it (one

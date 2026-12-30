@@ -144,10 +144,18 @@ Where the files come from: an `RO-Crate <https://www.researchobject.org/ro-crate
 - each file: media type, size, sha256; a "with model fixes" file is based on its plain variant;
 - the model fixes applied, as ``model-fixes.tsv`` (a row per fix: type, reaction added or changed, node, what
   changed), when a "with model fixes" file was written;
-- the export: pss-export and its version, PSS, the selection (``PropertyValue`` entities ``access``,
-  ``species``, ``species_match``, and ``reactions`` or ``pathways``: the ids asked for).
+- an export run per collection the files were made from (``#export``, or ``#export-1``, ``#export-2``, ... with
+  several: the models leave out the nodes to ignore, the networks don't): pss-export and its version, PSS, the
+  selection (``PropertyValue`` entities ``access``, ``species``, ``species_match``, and ``reactions`` or
+  ``pathways``: the ids asked for), and the files it made.
 
 One call per folder: a later call into the same folder replaces the crate. ``crate=False`` writes none.
+:func:`~pss_export.folder.write_crate` takes the collections and what each wrote, e.g. the main formats from one
+collection and each species' gene network (:func:`~pss_export.folder.write_format`) from its own:
+
+.. code-block:: python
+
+   write_crate("pss/live", [(adapter, written), (adapter_ath, {"gene-network": paths_ath})], note="...")
 
 Which collection each format is made from is in the registry:
 :meth:`~pss_export.formats.ExportFormat.collect_options` (the models leave out the nodes to ignore, the networks keep

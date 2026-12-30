@@ -60,8 +60,13 @@ class TestExportToFolder:
         graph = {e['@id']: e for e in json.loads((tmp_path / 'ro-crate-metadata.json').read_text())['@graph']}
         assert graph['./']['description'] == 'A test.'
         assert graph['./']['disambiguatingDescription'] == 'provisional'
-        assert graph['#selection-reactions']['value'] == ['rx1', 'rx2'] and graph['#selection-species']['value'] == 'ath'
-        assert {'@id': '#selection-reactions'} in graph['#export']['object']
+        # two collections (the models leave out the nodes to ignore, the networks don't): an export run each
+        assert graph['./']['mentions'] == [{'@id': '#export-1'}, {'@id': '#export-2'}]
+        assert graph['#export-1-reactions']['value'] == ['rx1', 'rx2'] and graph['#export-1-species']['value'] == 'ath'
+        assert {'@id': '#export-1-reactions'} in graph['#export-1']['object']
+        assert {'@id': 'tabularqual/model-with-model-fixes.xlsx'} in graph['#export-1']['result']
+        assert graph['#export-2']['result'] == [{'@id': 'interaction-network/edges.tsv'},
+                                                {'@id': 'interaction-network/nodes.tsv'}]
         assert graph['tabularqual/model-with-model-fixes.xlsx']['isBasedOn'] == {'@id': 'tabularqual/model.xlsx'}
         assert 'model-fixes.tsv' in graph and 'interaction-network/edges.tsv' in graph
 
@@ -161,3 +166,41 @@ class TestLogging:
                 if isinstance(node, ast.Call) and getattr(node.func, 'id', None) == 'print':
                     printing.append(f"{path.relative_to(root)}:{node.lineno}")
         assert printing == []
+
+
+class TestWriteCrate:
+
+    def test_several_collections(self, fake, tmp_path):
+        """ each species' gene network from its own collection, with the main formats in one crate """
+        from pss_export.folder import write_crate, write_format
+        main, ath, stu = FakeAdapter(), FakeAdapter(), FakeAdapter()
+        stu.export_datetime = '2026-12-30T00:00:00Z'
+        runs = [(main, {'tabularqual': write_format(main, tmp_path, 'tabularqual')}),
+                (ath, {'gene-network': write_format(ath, tmp_path, 'gene-network', species='ath')}),
+                (stu, {'gene-network': write_format(stu, tmp_path, 'gene-network', species='stu')})]
+        write_crate(tmp_path, runs, note='live')
+        graph = {e['@id']: e for e in json.loads((tmp_path / 'ro-crate-metadata.json').read_text())['@graph']}
+        assert [m['@id'] for m in graph['./']['mentions']] == ['#export-1', '#export-2', '#export-3']
+        assert graph['./']['datePublished'] == '2026-12-30T00:00:00Z'        # the latest
+        assert graph['#export-3']['result'] == [{'@id': 'gene-network/stu/edges.tsv'},
+                                                {'@id': 'gene-network/stu/nodes.tsv'}]
+        assert len(graph['./']['hasPart']) == 5
+
+    def test_fixed_file_based_on_its_own_collection(self, fake, tmp_path):
+        """ isBasedOn: the plain variant written by the same collection; none if that collection wrote none """
+        from pss_export.folder import write_crate, write_format
+        one, two = FakeAdapter(), FakeAdapter()
+        runs = [(one, {'tabularqual': write_format(one, tmp_path, 'tabularqual')}),
+                (two, {'tabularqual-with-model-fixes': write_format(two, tmp_path, 'tabularqual', model_fixes=True)})]
+        write_crate(tmp_path, runs)
+        graph = {e['@id']: e for e in json.loads((tmp_path / 'ro-crate-metadata.json').read_text())['@graph']}
+        assert 'isBasedOn' not in graph['tabularqual/model-with-model-fixes.xlsx']
+        assert graph['#export-2']['result'] == [{'@id': 'tabularqual/model-with-model-fixes.xlsx'},
+                                                {'@id': 'model-fixes.tsv'}]
+
+    def test_nothing_to_describe(self, fake, tmp_path):
+        from pss_export.folder import write_crate
+        with pytest.raises(ValueError, match='no files'):
+            write_crate(tmp_path, [])
+        with pytest.raises(ValueError, match='no formats'):
+            export_to_folder(tmp_path, [])
