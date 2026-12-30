@@ -2,10 +2,25 @@
 
 Versions are tagged `v<version>` (e.g. `v0.2.0`); the SKM web app pins a tag.
 
-## Unreleased
+## 0.6.0 (2026-12-30)
 
 Boolean rules (the models' content changes), full species names as an option, BoolNet's node file extended, an RO-Crate
-for exports into a folder, shared export code and logging.
+for exports into a folder, shared export code, logging, and the same compartment ids and annotation links in every
+format.
+
+What changes for users of 0.5.0:
+
+- The Boolean models: the products of repressions without an activation are made from their gene (13 rules in the
+  public Arabidopsis models of 2026-12-24); one model fix (AREB/ABF's transport) changes.
+- Compartment ids: `cytoplasm`, `endoplasmic_reticulum`, ... in SBML and SBGN-ML (were `c_cyt`, `c_er`) and in
+  TabularQual and BoolNet's node file (were names with spaces). Species and reaction ids don't change.
+- BoolNet's node file: new and renamed columns (`node` was `name`, `compartment` was `location`).
+- pss-export logs instead of printing: the `pss-export` command's counts go to stderr; in Python, nothing shows
+  unless logging is configured.
+- New dependency: `rocrate` (Apache-2.0).
+- The networks and the FAIDARE file are as in 0.5.0.
+
+Changes:
 
 - **Boolean rules** (#38): the product of a transcriptional/translational repression without an activation is made
   from its gene, which is there: it is on while none of its inhibitors are (`SOD = !miR398b`), instead of keeping its
@@ -58,6 +73,7 @@ for exports into a folder, shared export code and logging.
   (with a nuclear dephosphorylation of AREB/ABF, `AREB/ABF (inactive, cytoplasm)` followed the nucleus' pool, and
   nothing downstream responded to ABA). In the public Arabidopsis model with that reaction, AREB/ABF's inactive form
   is now transported from the cytoplasm to the nucleus instead; no other fix changes.
+- Tests: the docs workflow runs every test that needs no database (was three files), with the model-fixing extra.
 - The export time (model notes, TabularQual `Created`, the RO-Crate) is in UTC (`2026-12-24T21:26:10Z`; was local
   time without a time zone); TabularQual's `Modified` is the export time too (was the time of writing).
 
